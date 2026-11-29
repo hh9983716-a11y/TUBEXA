@@ -1328,6 +1328,30 @@ function App() {
     [myVideos, savedVideoIds]
   );
 
+  useEffect(() => {
+    if (homeFeed !== "youtube" || youtubeSearchResults.length > 0) return;
+    let active = true;
+    async function loadYouTubeHome() {
+      setYoutubeSearchLoading(true);
+      setYoutubeSearchError("");
+      try {
+        const response = await fetch("/api/youtube-search?q=popular%20videos");
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload?.error || "Could not load YouTube home.");
+        if (active) {
+          setYoutubeSearchResults(payload.items || []);
+          if (!payload.items?.length) setYoutubeSearchError("No recommended videos are available right now.");
+        }
+      } catch (error) {
+        if (active) setYoutubeSearchError(error instanceof Error ? error.message : "Could not load YouTube home.");
+      } finally {
+        if (active) setYoutubeSearchLoading(false);
+      }
+    }
+    void loadYouTubeHome();
+    return () => { active = false; };
+  }, [homeFeed, youtubeSearchResults.length]);
+
   async function searchYouTube(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const query = youtubeSearchInput.trim();
@@ -1871,7 +1895,7 @@ function App() {
           )}
           {homeFeed !== "tubexa" && (
           <section className="section">
-            <h2 className="section-title">Explore YouTube</h2><div className="panel">
+            <h2 className="section-title">YouTube Home</h2><div className="panel"><p className="muted">Recommended videos from YouTube. Search for anything you want to watch.</p>
               <form onSubmit={searchYouTube} className="urlrow" style={{ marginBottom: 16 }}>
                 <input value={youtubeSearchInput} onChange={e => setYoutubeSearchInput(e.target.value)} placeholder="Search YouTube videos..." aria-label="Search YouTube videos" />
                 <button className="primary" type="submit" disabled={youtubeSearchLoading}>{youtubeSearchLoading ? "Searching..." : "Search"}</button>
