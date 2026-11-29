@@ -59,6 +59,7 @@ const PROFILE_BUCKET = "profile-images";
 
 function App() {
   const [page, setPage] = useState("home");
+  const [homeFeed, setHomeFeed] = useState<"all" | "tubexa" | "youtube">("all");
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("All");
@@ -1650,6 +1651,14 @@ function App() {
             <button className="primary" onClick={() => { if (!user) { setPage("auth"); return; } setPage("upload"); setStatus(""); }}>Upload Video →</button>
             <div className="db-status">{databaseStatus}</div>
           </section>
+          <section className="section" style={{ paddingBottom: 0 }}>
+            <div className="categories" aria-label="Choose video feed">
+              <button className={`chip ${homeFeed === "all" ? "active" : ""}`} onClick={() => setHomeFeed("all")}>All Videos</button>
+              <button className={`chip ${homeFeed === "tubexa" ? "active" : ""}`} onClick={() => setHomeFeed("tubexa")}>TUBEXA</button>
+              <button className={`chip ${homeFeed === "youtube" ? "active" : ""}`} onClick={() => setHomeFeed("youtube")}>YouTube</button>
+            </div>
+          </section>
+          {homeFeed !== "youtube" && (
           <section className="section">
             <h2 className="section-title">Explore Categories</h2>
             <div className="categories">{["All", "Gaming", "Music", "Sports", "Kids", "Education", "Entertainment"].map(item => <button key={item} className={`chip ${category === item ? "active" : ""}`} onClick={() => setCategory(item)}>{item}</button>)}</div>
@@ -1835,6 +1844,8 @@ function App() {
               )}
             </section>
           </section>
+          )}
+          {homeFeed !== "tubexa" && (
           <section className="section">
             <h2 className="section-title">Watch a YouTube Video</h2><div className="panel"><div className="player">{videoId ? <iframe src={`https://www.youtube-nocookie.com/embed/${videoId}?playsinline=1&rel=0`} title="TUBEXA YouTube video player" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen /> : <div><div style={{ fontSize: 45, color: "#ff3155" }}>▶</div>Enter a YouTube video URL</div>}</div>
               <div className="urlrow"><input value={youtubeUrl} onChange={e => setYoutubeUrl(e.target.value)} placeholder="Paste YouTube video link..." /><button className="primary" onClick={playVideo}>Play Video</button></div>
@@ -1842,6 +1853,7 @@ function App() {
               {status && <div className="message">{status}</div>}
             </div>
           </section>
+          )}
         </main>
       ) : (
         <main>
