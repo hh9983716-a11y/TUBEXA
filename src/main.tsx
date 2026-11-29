@@ -1329,7 +1329,7 @@ function App() {
   );
 
   useEffect(() => {
-    if (homeFeed !== "youtube" || youtubeSearchResults.length > 0) return;
+    if (homeFeed === "tubexa" || youtubeSearchResults.length > 0) return;
     let active = true;
     async function loadYouTubeHome() {
       setYoutubeSearchLoading(true);
@@ -1706,6 +1706,31 @@ function App() {
               <button className={`chip ${homeFeed === "youtube" ? "active" : ""}`} onClick={() => setHomeFeed("youtube")}>YouTube</button>
             </div>
           </section>
+          {homeFeed !== "tubexa" && (
+          <section className="section">
+            <h2 className="section-title">YouTube Home</h2><div className="panel"><p className="muted">Recommended videos from YouTube. Search for anything you want to watch.</p>
+              <form onSubmit={searchYouTube} className="urlrow" style={{ marginBottom: 16 }}>
+                <input value={youtubeSearchInput} onChange={e => setYoutubeSearchInput(e.target.value)} placeholder="Search YouTube videos..." aria-label="Search YouTube videos" />
+                <button className="primary" type="submit" disabled={youtubeSearchLoading}>{youtubeSearchLoading ? "Searching..." : "Search"}</button>
+              </form>
+              {youtubeSearchError && <div className="notice" role="status">{youtubeSearchError}</div>}
+              {youtubeSearchResults.length > 0 && <div className="grid" style={{ marginBottom: 22 }}>
+                {youtubeSearchResults.map(item => <article className="card" key={item.videoId}>
+                  {item.thumbnail && <img src={item.thumbnail} alt="" style={{ width: "100%", aspectRatio: "16 / 9", objectFit: "cover", borderRadius: 12 }} />}
+                  <div className="card-info">
+                    <h3>{item.title}</h3>
+                    <div className="muted">{item.channelTitle}</div>
+                    <button className="primary" style={{ marginTop: 10 }} onClick={() => { setVideoId(item.videoId); setYoutubeUrl(`https://www.youtube.com/watch?v=${item.videoId}`); setStatus(""); }}>Watch in TUBEXA</button>
+                  </div>
+                </article>)}
+              </div>}
+              <h3 style={{ marginTop: 8 }}>Watch a YouTube Video</h3><div className="player">{videoId ? <iframe src={`https://www.youtube-nocookie.com/embed/${videoId}?playsinline=1&rel=0`} title="TUBEXA YouTube video player" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen /> : <div><div style={{ fontSize: 45, color: "#ff3155" }}>▶</div>Enter a YouTube video URL</div>}</div>
+              <div className="urlrow"><input value={youtubeUrl} onChange={e => setYoutubeUrl(e.target.value)} placeholder="Paste YouTube video link..." /><button className="primary" onClick={playVideo}>Play Video</button></div>
+              <div className="notice">YouTube's embedded player controls audio tracks managed by YouTube. TUBEXA cannot add its own AI audio track to an embedded YouTube video.</div>
+              {status && <div className="message">{status}</div>}
+            </div>
+          </section>
+          )}
           {homeFeed !== "youtube" && (
           <section className="section">
             <h2 className="section-title">Explore Categories</h2>
@@ -1893,31 +1918,7 @@ function App() {
             </section>
           </section>
           )}
-          {homeFeed !== "tubexa" && (
-          <section className="section">
-            <h2 className="section-title">YouTube Home</h2><div className="panel"><p className="muted">Recommended videos from YouTube. Search for anything you want to watch.</p>
-              <form onSubmit={searchYouTube} className="urlrow" style={{ marginBottom: 16 }}>
-                <input value={youtubeSearchInput} onChange={e => setYoutubeSearchInput(e.target.value)} placeholder="Search YouTube videos..." aria-label="Search YouTube videos" />
-                <button className="primary" type="submit" disabled={youtubeSearchLoading}>{youtubeSearchLoading ? "Searching..." : "Search"}</button>
-              </form>
-              {youtubeSearchError && <div className="notice" role="status">{youtubeSearchError}</div>}
-              {youtubeSearchResults.length > 0 && <div className="grid" style={{ marginBottom: 22 }}>
-                {youtubeSearchResults.map(item => <article className="card" key={item.videoId}>
-                  {item.thumbnail && <img src={item.thumbnail} alt="" style={{ width: "100%", aspectRatio: "16 / 9", objectFit: "cover", borderRadius: 12 }} />}
-                  <div className="card-info">
-                    <h3>{item.title}</h3>
-                    <div className="muted">{item.channelTitle}</div>
-                    <button className="primary" style={{ marginTop: 10 }} onClick={() => { setVideoId(item.videoId); setYoutubeUrl(`https://www.youtube.com/watch?v=${item.videoId}`); setStatus(""); }}>Watch in TUBEXA</button>
-                  </div>
-                </article>)}
-              </div>}
-              <h3 style={{ marginTop: 8 }}>Watch a YouTube Video</h3><div className="player">{videoId ? <iframe src={`https://www.youtube-nocookie.com/embed/${videoId}?playsinline=1&rel=0`} title="TUBEXA YouTube video player" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen /> : <div><div style={{ fontSize: 45, color: "#ff3155" }}>▶</div>Enter a YouTube video URL</div>}</div>
-              <div className="urlrow"><input value={youtubeUrl} onChange={e => setYoutubeUrl(e.target.value)} placeholder="Paste YouTube video link..." /><button className="primary" onClick={playVideo}>Play Video</button></div>
-              <div className="notice">YouTube's embedded player controls audio tracks managed by YouTube. TUBEXA cannot add its own AI audio track to an embedded YouTube video.</div>
-              {status && <div className="message">{status}</div>}
-            </div>
-          </section>
-          )}
+
         </main>
       ) : (
         <main>
