@@ -19,6 +19,7 @@ export default async function handler(req, res) {
       part: "snippet",
       type: "video",
       maxResults: "12",
+      order: "viewCount",
       q: query,
       safeSearch: "strict",
       key: apiKey
