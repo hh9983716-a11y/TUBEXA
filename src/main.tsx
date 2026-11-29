@@ -67,6 +67,10 @@ function App() {
   const [uploadCategory, setUploadCategory] = useState("Entertainment");
   const [youtubeUrl, setYoutubeUrl] = useState("");
   const [videoId, setVideoId] = useState("");
+  const [youtubeSearchInput, setYoutubeSearchInput] = useState("");
+  const [youtubeSearchResults, setYoutubeSearchResults] = useState<Array<{ videoId: string; title: string; channelTitle: string; thumbnail: string; publishedAt: string }>>([]);
+  const [youtubeSearchLoading, setYoutubeSearchLoading] = useState(false);
+  const [youtubeSearchError, setYoutubeSearchError] = useState("");
   const [videoFile, setVideoFile] = useState<File | null>(null);
   const [status, setStatus] = useState("");
   const [uploading, setUploading] = useState(false);
@@ -1324,6 +1328,26 @@ function App() {
     [myVideos, savedVideoIds]
   );
 
+  async function searchYouTube(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const query = youtubeSearchInput.trim();
+    if (!query) return;
+    setYoutubeSearchLoading(true);
+    setYoutubeSearchError("");
+    setYoutubeSearchResults([]);
+    try {
+      const response = await fetch(`/api/youtube-search?q=${encodeURIComponent(query)}`);
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload?.error || "YouTube search failed.");
+      setYoutubeSearchResults(payload.items || []);
+      if (!payload.items?.length) setYoutubeSearchError("No videos found. Try another search.");
+    } catch (error) {
+      setYoutubeSearchError(error instanceof Error ? error.message : "YouTube search failed.");
+    } finally {
+      setYoutubeSearchLoading(false);
+    }
+  }
+
   function playVideo() {
     try {
       const parsed = new URL(youtubeUrl.trim());
@@ -1847,7 +1871,23 @@ function App() {
           )}
           {homeFeed !== "tubexa" && (
           <section className="section">
-            <h2 className="section-title">Watch a YouTube Video</h2><div className="panel"><div className="player">{videoId ? <iframe src={`https://www.youtube-nocookie.com/embed/${videoId}?playsinline=1&rel=0`} title="TUBEXA YouTube video player" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen /> : <div><div style={{ fontSize: 45, color: "#ff3155" }}>▶</div>Enter a YouTube video URL</div>}</div>
+            <h2 className="section-title">Explore YouTube</h2><div className="panel">
+              <form onSubmit={searchYouTube} className="urlrow" style={{ marginBottom: 16 }}>
+                <input value={youtubeSearchInput} onChange={e => setYoutubeSearchInput(e.target.value)} placeholder="Search YouTube videos..." aria-label="Search YouTube videos" />
+                <button className="primary" type="submit" disabled={youtubeSearchLoading}>{youtubeSearchLoading ? "Searching..." : "Search"}</button>
+              </form>
+              {youtubeSearchError && <div className="notice" role="status">{youtubeSearchError}</div>}
+              {youtubeSearchResults.length > 0 && <div className="grid" style={{ marginBottom: 22 }}>
+                {youtubeSearchResults.map(item => <article className="card" key={item.videoId}>
+                  {item.thumbnail && <img src={item.thumbnail} alt="" style={{ width: "100%", aspectRatio: "16 / 9", objectFit: "cover", borderRadius: 12 }} />}
+                  <div className="card-info">
+                    <h3>{item.title}</h3>
+                    <div className="muted">{item.channelTitle}</div>
+                    <button className="primary" style={{ marginTop: 10 }} onClick={() => { setVideoId(item.videoId); setYoutubeUrl(`https://www.youtube.com/watch?v=${item.videoId}`); setStatus(""); }}>Watch in TUBEXA</button>
+                  </div>
+                </article>)}
+              </div>}
+              <h3 style={{ marginTop: 8 }}>Watch a YouTube Video</h3><div className="player">{videoId ? <iframe src={`https://www.youtube-nocookie.com/embed/${videoId}?playsinline=1&rel=0`} title="TUBEXA YouTube video player" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen /> : <div><div style={{ fontSize: 45, color: "#ff3155" }}>▶</div>Enter a YouTube video URL</div>}</div>
               <div className="urlrow"><input value={youtubeUrl} onChange={e => setYoutubeUrl(e.target.value)} placeholder="Paste YouTube video link..." /><button className="primary" onClick={playVideo}>Play Video</button></div>
               <div className="notice">YouTube's embedded player controls audio tracks managed by YouTube. TUBEXA cannot add its own AI audio track to an embedded YouTube video.</div>
               {status && <div className="message">{status}</div>}
