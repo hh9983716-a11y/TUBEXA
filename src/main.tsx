@@ -1720,7 +1720,12 @@ function App() {
                   <div className="card-info">
                     <h3>{item.title}</h3>
                     <div className="muted">{item.channelTitle}</div>
-                    <button className="primary" style={{ marginTop: 10 }} onClick={() => { setVideoId(item.videoId); setYoutubeUrl(`https://www.youtube.com/watch?v=${item.videoId}`); setStatus(""); }}>Watch in TUBEXA</button>
+                    {item.description && <p className="muted" style={{ margin: "8px 0", lineHeight: 1.5 }}>{item.description.length > 150 ? item.description.slice(0, 150) + "…" : item.description}</p>}
+                    {item.publishedAt && <div className="muted" style={{ fontSize: 12 }}>Published {new Date(item.publishedAt).toLocaleDateString()}</div>}
+                    <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
+                      <button className="primary" onClick={() => { setVideoId(item.videoId); setYoutubeUrl(`https://www.youtube.com/watch?v=${item.videoId}`); setStatus(""); }}>Watch in TUBEXA</button>
+                      {item.channelId && <a className="profile-link" href={`https://www.youtube.com/channel/${item.channelId}`} target="_blank" rel="noreferrer">Open Channel ↗</a>}
+                    </div>
                   </div>
                 </article>)}
               </div>}
