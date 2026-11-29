@@ -36,6 +36,8 @@ export default async function handler(req, res) {
       videoId: item.id?.videoId,
       title: item.snippet?.title || "Untitled video",
       channelTitle: item.snippet?.channelTitle || "YouTube channel",
+      channelId: item.snippet?.channelId || "",
+      description: item.snippet?.description || "",
       thumbnail: item.snippet?.thumbnails?.medium?.url || item.snippet?.thumbnails?.default?.url || "",
       publishedAt: item.snippet?.publishedAt || ""
     })).filter((item) => item.videoId);
