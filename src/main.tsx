@@ -1207,6 +1207,34 @@ function App() {
     }
   }
 
+  async function downloadOwnVideo(video: Video) {
+    if (!user || video.owner_id !== user.id || !video.storage_path) {
+      setStatus("You can download videos uploaded to your own TUBEXA account.");
+      return;
+    }
+    setStatus("Preparing your video download...");
+    try {
+      const { data, error } = await supabase.storage.from(STORAGE_BUCKET).createSignedUrl(video.storage_path, 300);
+      if (error || !data?.signedUrl) throw error || new Error("Could not create a download link.");
+      const response = await fetch(data.signedUrl);
+      if (!response.ok) throw new Error("The video could not be downloaded. Please try again.");
+      const blob = await response.blob();
+      const objectUrl = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      const safeTitle = (video.title || "tubexa-video").replace(/[^a-z0-9-_ ]/gi, "").trim().replace(/\s+/g, "-") || "tubexa-video";
+      const extension = video.content_type === "video/webm" ? "webm" : video.content_type === "video/quicktime" ? "mov" : "mp4";
+      link.href = objectUrl;
+      link.download = safeTitle + "." + extension;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(objectUrl);
+      setStatus("Download started. Check your Downloads folder.");
+    } catch (error: any) {
+      setStatus("Download failed: " + (error?.message || "Please try again."));
+    }
+  }
+
   async function deleteVideo(video: Video) {
     if (!user) return;
     if (video.owner_id !== user.id) {
@@ -1650,7 +1678,7 @@ function App() {
                     </div>
                   </> : <div className="thumb" style={{ background: "#29202c" }}>▶️</div>}
                   <div className="card-info"><h3>{video.title}</h3><div className="muted">Views: {videoViewCounts[video.id] ?? 0} · Unique signed-in viewers</div><div className="muted">{video.file_size ? (video.file_size / (1024 * 1024)).toFixed(1) + " MB" : ""}</div>
-                    <div className="video-actions"><button className="primary" disabled={!videoUrls[video.id]} onClick={() => { setPlayingVideo(playingVideo === video.id ? null : video.id); setSettingsVideo(null); }}>{playingVideo === video.id ? "Close Player" : "Play"}</button><button className="profile-link" onClick={() => toggleVideoLike(video.id)} disabled={likeLoading === video.id}>{likeLoading === video.id ? "Please wait..." : likedVideos.includes(video.id) ? "♥ Liked" : "♡ Like"}</button><button className="profile-link" onClick={() => toggleVideoSave(video.id)} disabled={saveLoading === video.id}>{saveLoading === video.id ? "Please wait..." : savedVideoIds.includes(video.id) ? "✓ Saved" : "＋ Save"}</button><button className="danger" onClick={() => deleteVideo(video)}>Delete</button></div>
+                    <div className="video-actions"><button className="primary" disabled={!videoUrls[video.id]} onClick={() => { setPlayingVideo(playingVideo === video.id ? null : video.id); setSettingsVideo(null); }}>{playingVideo === video.id ? "Close Player" : "Play"}</button><button className="profile-link" onClick={() => toggleVideoLike(video.id)} disabled={likeLoading === video.id}>{likeLoading === video.id ? "Please wait..." : likedVideos.includes(video.id) ? "♥ Liked" : "♡ Like"}</button><button className="profile-link" onClick={() => toggleVideoSave(video.id)} disabled={saveLoading === video.id}>{saveLoading === video.id ? "Please wait..." : savedVideoIds.includes(video.id) ? "✓ Saved" : "＋ Save"}</button><button className="profile-link" onClick={() => downloadOwnVideo(video)}>⬇ Download</button><button className="danger" onClick={() => deleteVideo(video)}>Delete</button></div>
                   </div>
                   {renderVideoComments(video.id)}
                 </article>)}
