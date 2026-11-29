@@ -1324,13 +1324,29 @@ function App() {
   );
 
   function playVideo() {
-    const match = youtubeUrl.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/))([a-zA-Z0-9_-]{11})/);
-    if (match) {
-      setVideoId(match[1]);
-      setStatus("");
-    } else {
+    try {
+      const parsed = new URL(youtubeUrl.trim());
+      const host = parsed.hostname.toLowerCase().replace(/^www\./, "").replace(/^m\./, "");
+      let id = "";
+      if (host === "youtu.be") {
+        id = parsed.pathname.split("/").filter(Boolean)[0] || "";
+      } else if (host === "youtube.com" || host === "youtube-nocookie.com") {
+        if (parsed.pathname === "/watch") id = parsed.searchParams.get("v") || "";
+        else {
+          const parts = parsed.pathname.split("/").filter(Boolean);
+          if (["embed", "shorts", "live", "v"].includes(parts[0])) id = parts[1] || "";
+        }
+      }
+      if (/^[a-zA-Z0-9_-]{11}$/.test(id)) {
+        setVideoId(id);
+        setStatus("");
+      } else {
+        setVideoId("");
+        setStatus("یہ YouTube ویڈیو لنک درست نہیں۔ مکمل ویڈیو لنک پیسٹ کریں۔");
+      }
+    } catch {
       setVideoId("");
-      setStatus("Please enter a valid YouTube video URL.");
+      setStatus("براہِ کرم مکمل YouTube ویڈیو لنک پیسٹ کریں۔");
     }
   }
 
@@ -1820,7 +1836,7 @@ function App() {
             </section>
           </section>
           <section className="section">
-            <h2 className="section-title">Watch a YouTube Video</h2><div className="panel"><div className="player">{videoId ? <iframe src={`https://www.youtube-nocookie.com/embed/${videoId}`} title="TUBEXA video player" allowFullScreen /> : <div><div style={{ fontSize: 45, color: "#ff3155" }}>▶</div>Enter a YouTube video URL</div>}</div>
+            <h2 className="section-title">Watch a YouTube Video</h2><div className="panel"><div className="player">{videoId ? <iframe src={`https://www.youtube-nocookie.com/embed/${videoId}?playsinline=1&rel=0`} title="TUBEXA YouTube video player" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen /> : <div><div style={{ fontSize: 45, color: "#ff3155" }}>▶</div>Enter a YouTube video URL</div>}</div>
               <div className="urlrow"><input value={youtubeUrl} onChange={e => setYoutubeUrl(e.target.value)} placeholder="Paste YouTube video link..." /><button className="primary" onClick={playVideo}>Play Video</button></div>
               <div className="notice">YouTube's embedded player controls audio tracks managed by YouTube. TUBEXA cannot add its own AI audio track to an embedded YouTube video.</div>
               {status && <div className="message">{status}</div>}
