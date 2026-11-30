@@ -109,7 +109,7 @@ export default function YouTubePages({ page, user, videos, videoUrls, savedVideo
           {videos.length === 0 ? <div className="notice">ابھی کوئی ویڈیو موجود نہیں۔ پہلے ویڈیو اپلوڈ کریں۔</div> : (
             <div className="shorts-feed">
               {videos.map(video => <article className="short-card" key={video.id}>
-                {urls[video.id] ? <video src={urls[video.id]} controls playsInline preload="metadata" /> : <div className="short-placeholder">Video preview unavailable</div>}
+                {urls[video.id] ? <video src={urls[video.id]} controls playsInline preload="metadata" onPlay={() => onWatch(video)} /> : <div className="short-placeholder">Video preview unavailable</div>}
                 <div className="short-caption"><strong>{video.title}</strong><span>{video.category}</span><div className="short-actions"><button className="profile-link" onClick={() => setWatchingVideo(video)}>Open video</button><button className="profile-link" onClick={() => void toggleLike(video)}>{likedIds.includes(video.id) ? "♥ Liked" : "♡ Like"}</button><button className="profile-link" onClick={() => void toggleSave(video)}>{savedIds.includes(video.id) || savedVideoIds.includes(video.id) ? "✓ Saved" : "＋ Save"}</button><button className="profile-link" onClick={() => onChannel(video.owner_id)}>Creator channel</button></div></div>
               </article>)}
             </div>
@@ -120,7 +120,7 @@ export default function YouTubePages({ page, user, videos, videoUrls, savedVideo
         : loading ? <p className="muted">Loading subscribed channels…</p>
         : list.length === 0 ? <div className="notice">آپ نے ابھی کسی چینل کو subscribe نہیں کیا، یا ان چینلز نے ویڈیوز اپلوڈ نہیں کیں۔</div>
         : <div className="grid">{list.map(video => <article className="card" key={video.id}>
-          {urls[video.id] ? <video className="video-preview" src={urls[video.id]} controls playsInline /> : <div className="thumb">▶</div>}
+          {urls[video.id] ? <video className="video-preview" src={urls[video.id]} controls playsInline onPlay={() => onWatch(video)} /> : <div className="thumb">▶</div>}
           <div className="card-info"><h3>{video.title}</h3><div className="muted">{video.category} · {new Date(video.created_at).toLocaleDateString()}</div><div className="short-actions"><button className="primary" onClick={() => setWatchingVideo(video)}>Watch</button><button className="profile-link" onClick={() => void toggleLike(video)}>{likedIds.includes(video.id) ? "♥ Liked" : "♡ Like"}</button><button className="profile-link" onClick={() => void toggleSave(video)}>{savedIds.includes(video.id) || savedVideoIds.includes(video.id) ? "✓ Saved" : "＋ Save"}</button><button className="profile-link" onClick={() => onChannel(video.owner_id)}>View channel</button></div></div>
         </article>)}</div>
       ) : page === "explore" ? (
@@ -128,7 +128,7 @@ export default function YouTubePages({ page, user, videos, videoUrls, savedVideo
           <p className="sub">اپنی پسند کی کیٹیگری منتخب کریں اور TUBEXA پر دستیاب ویڈیوز دریافت کریں۔</p>
           <div className="categories">{["All", "Gaming", "Music", "Sports", "Kids", "Education", "Entertainment"].map(item => <button key={item} className={`chip ${category === item ? "active" : ""}`} onClick={() => setCategory(item)}>{item}</button>)}</div>
           <div className="grid">{videos.filter(video => category === "All" || video.category === category).map(video => <article className="card" key={video.id}>
-            {videoUrls[video.id] ? <video className="video-preview" src={videoUrls[video.id]} controls playsInline /> : <div className="thumb">▶</div>}
+            {videoUrls[video.id] ? <video className="video-preview" src={videoUrls[video.id]} controls playsInline onPlay={() => onWatch(video)} /> : <div className="thumb">▶</div>}
             <div className="card-info"><h3>{video.title}</h3><div className="muted">{video.category}</div><div className="short-actions"><button className="primary" onClick={() => setWatchingVideo(video)}>Watch</button><button className="profile-link" onClick={() => void toggleLike(video)}>{likedIds.includes(video.id) ? "♥ Liked" : "♡ Like"}</button><button className="profile-link" onClick={() => void toggleSave(video)}>{savedIds.includes(video.id) || savedVideoIds.includes(video.id) ? "✓ Saved" : "＋ Save"}</button><button className="profile-link" onClick={() => onChannel(video.owner_id)}>View channel</button></div></div>
           </article>)}</div>
         </>
@@ -145,7 +145,7 @@ export default function YouTubePages({ page, user, videos, videoUrls, savedVideo
           <section className="watch-panel" onClick={event => event.stopPropagation()}>
             <div className="watch-header"><strong>{watchingVideo.title}</strong><button className="profile-link" onClick={() => setWatchingVideo(null)}>✕ Close</button></div>
             {(urls[watchingVideo.id] || videoUrls[watchingVideo.id]) ? (
-              <video className="watch-player" src={urls[watchingVideo.id] || videoUrls[watchingVideo.id]} controls autoPlay playsInline />
+              <video className="watch-player" src={urls[watchingVideo.id] || videoUrls[watchingVideo.id]} controls autoPlay playsInline onPlay={() => onWatch(watchingVideo)} />
             ) : <div className="notice">Video preview is not available right now.</div>}
             <div className="watch-actions">
               <button className="profile-link" onClick={() => void toggleLike(watchingVideo)}>{likedIds.includes(watchingVideo.id) ? "♥ Liked" : "♡ Like"}</button>
