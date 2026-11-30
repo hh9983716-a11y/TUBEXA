@@ -129,6 +129,8 @@ function App() {
   const [savedVideoIds, setSavedVideoIds] = useState<string[]>([]);
   const [saveLoading, setSaveLoading] = useState<string | null>(null);
   const [videoViewCounts, setVideoViewCounts] = useState<Record<string, number>>({});
+  const [watchHistoryIds, setWatchHistoryIds] = useState<string[]>([]);
+  const [watchHistoryLoading, setWatchHistoryLoading] = useState(false);
   const [playlists, setPlaylists] = useState<Playlist[]>([]);
   const [playlistItems, setPlaylistItems] = useState<PlaylistVideo[]>([]);
   const [playlistName, setPlaylistName] = useState("");
@@ -410,6 +412,34 @@ function App() {
       setVideoViewCounts(current => ({ ...current, [videoId]: Number(data ?? 0) }));
     }
   }
+
+  useEffect(() => {
+    let active = true;
+    async function loadWatchHistory() {
+      if (!user) {
+        setWatchHistoryIds([]);
+        return;
+      }
+      setWatchHistoryLoading(true);
+      const { data, error } = await supabase
+        .from("video_views")
+        .select("video_id,created_at")
+        .eq("viewer_id", user.id)
+        .order("created_at", { ascending: false })
+        .limit(100);
+      if (!active) return;
+      if (error) {
+        console.error("Could not load watch history:", error.message);
+        setWatchHistoryIds([]);
+      } else {
+        const uniqueIds = [...new Set((data ?? []).map((row: { video_id: string }) => row.video_id))];
+        setWatchHistoryIds(uniqueIds);
+      }
+      setWatchHistoryLoading(false);
+    }
+    void loadWatchHistory();
+    return () => { active = false; };
+  }, [user, myVideos.length]);
 
   async function refreshPlaylists() {
     if (!user) {
@@ -1840,6 +1870,28 @@ function App() {
               </div>
             )}
             {status && <div className="message">{status}</div>}
+            {user && (
+              <section style={{ marginTop: 35 }}>
+                <h2 className="section-title">Watch History</h2>
+                {watchHistoryLoading ? <p className="muted">Loading your watch history...</p> : watchHistoryIds.length === 0 ? <div className="notice">Your watched TUBEXA videos will appear here.</div> : (
+                  <div className="grid">
+                    {watchHistoryIds.map(id => {
+                      const video = myVideos.find(item => item.id === id);
+                      if (!video) return null;
+                      return <article className="card" key={id}>
+                        <div className="thumb">▶️</div>
+                        <div className="card-info">
+                          <h3>{video.title}</h3>
+                          <div className="muted">Watched video</div>
+                          <button className="primary" disabled={!videoUrls[id]} onClick={() => setActiveTubexaVideo(video)}>Watch Again</button>
+                        </div>
+                      </article>;
+                    })}
+                  </div>
+                )}
+              </section>
+            )}
+
             {user && (
               <>
                 <h2 className="section-title" style={{ marginTop: 35 }}>Watch Later</h2>
