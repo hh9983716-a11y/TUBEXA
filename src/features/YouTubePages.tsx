@@ -22,6 +22,48 @@ export default function YouTubePages({ page, user, videos, videoUrls, savedVideo
   const [subscribedUrls, setSubscribedUrls] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
   const [category, setCategory] = useState("All");
+  const [watchingVideo, setWatchingVideo] = useState<Video | null>(null);
+  const [likedIds, setLikedIds] = useState<string[]>([]);
+  const [savedIds, setSavedIds] = useState<string[]>([]);
+  const [actionMessage, setActionMessage] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    async function loadActions() {
+      if (!user) { setLikedIds([]); setSavedIds([]); return; }
+      const [likes, saves] = await Promise.all([
+        supabase.from("video_likes").select("video_id").eq("user_id", user.id),
+        supabase.from("video_saves").select("video_id").eq("user_id", user.id),
+      ]);
+      if (!active) return;
+      if (!likes.error) setLikedIds((likes.data ?? []).map((item: { video_id: string }) => item.video_id));
+      if (!saves.error) setSavedIds((saves.data ?? []).map((item: { video_id: string }) => item.video_id));
+    }
+    void loadActions();
+    return () => { active = false; };
+  }, [user]);
+
+  async function toggleLike(video: Video) {
+    if (!user) { onLogin(); return; }
+    const alreadyLiked = likedIds.includes(video.id);
+    const result = alreadyLiked
+      ? await supabase.from("video_likes").delete().eq("video_id", video.id).eq("user_id", user.id)
+      : await supabase.from("video_likes").insert({ video_id: video.id, user_id: user.id });
+    if (result.error) { setActionMessage("Like update failed: " + result.error.message); return; }
+    setLikedIds(current => alreadyLiked ? current.filter(id => id !== video.id) : [...current, video.id]);
+    setActionMessage(alreadyLiked ? "Like removed." : "Video liked.");
+  }
+
+  async function toggleSave(video: Video) {
+    if (!user) { onLogin(); return; }
+    const alreadySaved = savedIds.includes(video.id);
+    const result = alreadySaved
+      ? await supabase.from("video_saves").delete().eq("video_id", video.id).eq("user_id", user.id)
+      : await supabase.from("video_saves").insert({ video_id: video.id, user_id: user.id });
+    if (result.error) { setActionMessage("Save update failed: " + result.error.message); return; }
+    setSavedIds(current => alreadySaved ? current.filter(id => id !== video.id) : [...current, video.id]);
+    setActionMessage(alreadySaved ? "Removed from Library." : "Saved to Library.");
+  }
 
   useEffect(() => {
     let active = true;
@@ -53,13 +95,14 @@ export default function YouTubePages({ page, user, videos, videoUrls, savedVideo
   }, [page, user]);
 
   const heading = page === "shorts" ? "Shorts" : page === "subscriptions" ? "Subscriptions" : page === "explore" ? "Explore" : "Library";
-  const list = page === "subscriptions" ? subscribedVideos : page === "library" ? videos.filter(video => savedVideoIds.includes(video.id)) : videos;
+  const list = page === "subscriptions" ? subscribedVideos : page === "library" ? videos.filter(video => savedVideoIds.includes(video.id) || savedIds.includes(video.id)) : videos;
   const urls = page === "subscriptions" ? subscribedUrls : videoUrls;
 
   return (
     <main className="section" style={{ paddingTop: 30 }}>
       <div className="tag">TUBEXA VIDEO EXPERIENCE</div>
       <h1 style={{ fontSize: 42 }}>{heading}</h1>
+      {actionMessage && <div className="notice" role="status">{actionMessage}</div>}
       {page === "shorts" ? (
         <>
           <p className="sub">مختصر ویڈیوز دیکھیں۔ ہر ویڈیو کو عمودی اسکرول کے ساتھ دیکھ سکتے ہیں۔</p>
@@ -67,7 +110,7 @@ export default function YouTubePages({ page, user, videos, videoUrls, savedVideo
             <div className="shorts-feed">
               {videos.map(video => <article className="short-card" key={video.id}>
                 {urls[video.id] ? <video src={urls[video.id]} controls playsInline preload="metadata" /> : <div className="short-placeholder">Video preview unavailable</div>}
-                <div className="short-caption"><strong>{video.title}</strong><span>{video.category}</span><button className="profile-link" onClick={() => onChannel(video.owner_id)}>Creator channel</button></div>
+                <div className="short-caption"><strong>{video.title}</strong><span>{video.category}</span><div className="short-actions"><button className="profile-link" onClick={() => setWatchingVideo(video)}>Open video</button><button className="profile-link" onClick={() => void toggleLike(video)}>{likedIds.includes(video.id) ? "♥ Liked" : "♡ Like"}</button><button className="profile-link" onClick={() => void toggleSave(video)}>{savedIds.includes(video.id) || savedVideoIds.includes(video.id) ? "✓ Saved" : "＋ Save"}</button><button className="profile-link" onClick={() => onChannel(video.owner_id)}>Creator channel</button></div></div>
               </article>)}
             </div>
           )}
@@ -78,7 +121,7 @@ export default function YouTubePages({ page, user, videos, videoUrls, savedVideo
         : list.length === 0 ? <div className="notice">آپ نے ابھی کسی چینل کو subscribe نہیں کیا، یا ان چینلز نے ویڈیوز اپلوڈ نہیں کیں۔</div>
         : <div className="grid">{list.map(video => <article className="card" key={video.id}>
           {urls[video.id] ? <video className="video-preview" src={urls[video.id]} controls playsInline /> : <div className="thumb">▶</div>}
-          <div className="card-info"><h3>{video.title}</h3><div className="muted">{video.category} · {new Date(video.created_at).toLocaleDateString()}</div><button className="profile-link" onClick={() => onChannel(video.owner_id)}>View channel</button></div>
+          <div className="card-info"><h3>{video.title}</h3><div className="muted">{video.category} · {new Date(video.created_at).toLocaleDateString()}</div><div className="short-actions"><button className="primary" onClick={() => setWatchingVideo(video)}>Watch</button><button className="profile-link" onClick={() => void toggleLike(video)}>{likedIds.includes(video.id) ? "♥ Liked" : "♡ Like"}</button><button className="profile-link" onClick={() => void toggleSave(video)}>{savedIds.includes(video.id) || savedVideoIds.includes(video.id) ? "✓ Saved" : "＋ Save"}</button><button className="profile-link" onClick={() => onChannel(video.owner_id)}>View channel</button></div></div>
         </article>)}</div>
       ) : page === "explore" ? (
         <>
@@ -86,7 +129,7 @@ export default function YouTubePages({ page, user, videos, videoUrls, savedVideo
           <div className="categories">{["All", "Gaming", "Music", "Sports", "Kids", "Education", "Entertainment"].map(item => <button key={item} className={`chip ${category === item ? "active" : ""}`} onClick={() => setCategory(item)}>{item}</button>)}</div>
           <div className="grid">{videos.filter(video => category === "All" || video.category === category).map(video => <article className="card" key={video.id}>
             {videoUrls[video.id] ? <video className="video-preview" src={videoUrls[video.id]} controls playsInline /> : <div className="thumb">▶</div>}
-            <div className="card-info"><h3>{video.title}</h3><div className="muted">{video.category}</div><button className="profile-link" onClick={() => onChannel(video.owner_id)}>View channel</button></div>
+            <div className="card-info"><h3>{video.title}</h3><div className="muted">{video.category}</div><div className="short-actions"><button className="primary" onClick={() => setWatchingVideo(video)}>Watch</button><button className="profile-link" onClick={() => void toggleLike(video)}>{likedIds.includes(video.id) ? "♥ Liked" : "♡ Like"}</button><button className="profile-link" onClick={() => void toggleSave(video)}>{savedIds.includes(video.id) || savedVideoIds.includes(video.id) ? "✓ Saved" : "＋ Save"}</button><button className="profile-link" onClick={() => onChannel(video.owner_id)}>View channel</button></div></div>
           </article>)}</div>
         </>
       ) : (
@@ -94,7 +137,7 @@ export default function YouTubePages({ page, user, videos, videoUrls, savedVideo
         : list.length === 0 ? <div className="notice">آپ کی Library ابھی خالی ہے۔ ویڈیو پر Save دبانے سے وہ یہاں نظر آئے گی۔</div>
         : <div className="grid">{list.map(video => <article className="card" key={video.id}>
           {urls[video.id] ? <video className="video-preview" src={urls[video.id]} controls playsInline /> : <div className="thumb">▶</div>}
-          <div className="card-info"><h3>{video.title}</h3><div className="muted">Watch Later · {video.category}</div></div>
+          <div className="card-info"><h3>{video.title}</h3><div className="muted">Watch Later · {video.category}</div><button className="primary" onClick={() => setWatchingVideo(video)}>Watch</button><button className="profile-link" onClick={() => void toggleSave(video)}>Remove from Library</button></div>
         </article>)}</div>
       )}
       <style>{`
