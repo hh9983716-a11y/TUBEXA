@@ -405,6 +405,11 @@ function App() {
       console.error("Could not record video view:", error.message);
       return;
     }
+    const { error: historyError } = await supabase.from("watch_history").insert({
+      video_id: videoId,
+      viewer_id: user.id,
+    });
+    if (historyError) console.error("Could not record watch history:", historyError.message);
     const { data, error: countError } = await supabase.rpc("tubexa_video_view_count", { p_video_id: videoId });
     if (!countError) {
       setVideoViewCounts(current => ({ ...current, [videoId]: Number(data ?? 0) }));
