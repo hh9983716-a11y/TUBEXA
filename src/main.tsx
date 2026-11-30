@@ -1295,10 +1295,26 @@ function App() {
     await loadMyVideos();
   }
 
-  function handleSearch(event: React.FormEvent<HTMLFormElement>) {
+  async function handleSearch(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setSearch(searchInput.trim());
+    const query = searchInput.trim();
+    setSearch(query);
     setPlayingVideo(null);
+    if (!query) return;
+    setYoutubeSearchInput(query);
+    setYoutubeSearchLoading(true);
+    setYoutubeSearchError("");
+    try {
+      const response = await fetch(`/api/youtube-search?q=${encodeURIComponent(query)}`);
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload?.error || "Search is temporarily unavailable.");
+      setYoutubeSearchResults(payload.items || []);
+      if (!payload.items?.length) setYoutubeSearchError("No YouTube results found for this search.");
+    } catch (error) {
+      setYoutubeSearchError(error instanceof Error ? error.message : "YouTube search failed.");
+    } finally {
+      setYoutubeSearchLoading(false);
+    }
   }
 
   function clearSearch() {
