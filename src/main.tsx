@@ -1415,9 +1415,15 @@ function App() {
     .search:focus{border-color:#ff3155;box-shadow:0 0 0 2px #ff315533}
     .search-button{width:45px;height:45px;flex-shrink:0;border:0;border-radius:50%;background:#ff3155;color:white;font-size:21px}
     .clear-button{height:42px;width:42px;flex-shrink:0;border:1px solid #39343d;background:#17151b;color:#ddd;border-radius:50%;font-size:19px}
-    .nav{display:flex;gap:8px;flex-wrap:wrap}
-    .nav button,.chip{border:1px solid #39343d;background:#17151b;color:#ddd;padding:10px 14px;border-radius:24px}
-    .nav button.active,.chip.active,.primary{background:#ff3155;border-color:#ff3155;color:white}
+    .nav{position:fixed;left:0;top:72px;bottom:0;width:220px;overflow-y:auto;display:flex;flex-direction:column;align-items:stretch;gap:5px;flex-wrap:nowrap;padding:16px 12px;background:#0b0b0dee;border-right:1px solid #29252b;z-index:4}
+    .nav button{width:100%;min-height:44px;text-align:left;border:0;background:transparent;color:#ddd;padding:11px 15px;border-radius:10px;font-size:14px}
+    .nav button:hover{background:#242127}
+    .nav button.active{background:#30232a;color:#ff8297}
+    .chip{border:1px solid #39343d;background:#17151b;color:#ddd;padding:10px 14px;border-radius:24px}
+    .chip.active,.primary{background:#ff3155;border-color:#ff3155;color:white}
+    .hero,.section{margin-left:220px;max-width:none;padding-left:4%;padding-right:4%}
+    .hero{padding-top:38px;padding-bottom:24px}
+    .section{padding-top:10px;padding-bottom:36px}
     .hero{padding:60px 6% 40px;max-width:1300px;margin:auto}
     .tag{color:#ff5874;font-weight:bold;letter-spacing:3px;font-size:12px}
     h1{font-size:clamp(38px,7vw,68px);line-height:1.05;margin:17px 0}
@@ -1485,7 +1491,7 @@ function App() {
     .comment-body p{margin:5px 0;white-space:pre-wrap;overflow-wrap:anywhere;color:#eee;font-size:14px}
     .comment-delete{background:transparent;border:0;color:#ff91a4;font-size:12px;padding:5px}
     footer{text-align:center;padding:28px;color:#777;border-top:1px solid #29252b}
-    @media(max-width:700px){.search-form{width:100%;order:3}.two{grid-template-columns:1fr}.urlrow{flex-direction:column}.urlrow button{width:100%}.hero{padding-top:40px}.topbar{justify-content:flex-start}.profile-cover{height:150px}}
+    @media(max-width:700px){.nav{position:static;width:100%;height:auto;max-height:none;overflow-x:auto;overflow-y:hidden;flex-direction:row;align-items:center;padding:8px 0;border:0;border-top:1px solid #29252b;background:transparent}.nav button{width:auto;flex:0 0 auto;white-space:nowrap;min-height:40px;padding:9px 12px}.hero,.section{margin-left:0;padding-left:5%;padding-right:5%}.search-form{width:100%;order:3}.two{grid-template-columns:1fr}.urlrow{flex-direction:column}.urlrow button{width:100%}.hero{padding-top:28px}.topbar{justify-content:flex-start}.profile-cover{height:150px}}
   `;
 
   const displayName = (p: Profile | null) => p?.display_name || p?.username || "TUBEXA User";
