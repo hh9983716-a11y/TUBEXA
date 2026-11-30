@@ -27,6 +27,30 @@ export default function YouTubePages({ page, user, videos, videoUrls, savedVideo
   const [likedIds, setLikedIds] = useState<string[]>([]);
   const [savedIds, setSavedIds] = useState<string[]>([]);
   const [actionMessage, setActionMessage] = useState("");
+  const [youtubeShorts, setYoutubeShorts] = useState<Array<{videoId:string;title:string;channelTitle:string;thumbnail:string}>>([]);
+  const [shortsLoading, setShortsLoading] = useState(false);
+  const [shortsError, setShortsError] = useState("");
+
+  useEffect(() => {
+    if (page !== "shorts") return;
+    let active = true;
+    async function loadYouTubeShorts() {
+      setShortsLoading(true);
+      setShortsError("");
+      try {
+        const response = await fetch("/api/youtube-search?q=shorts");
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload?.error || "Shorts are temporarily unavailable.");
+        if (active) setYoutubeShorts((payload.items ?? []).filter((item: any) => !!item.videoId));
+      } catch (error) {
+        if (active) setShortsError(error instanceof Error ? error.message : "Could not load Shorts.");
+      } finally {
+        if (active) setShortsLoading(false);
+      }
+    }
+    void loadYouTubeShorts();
+    return () => { active = false; };
+  }, [page]);
 
   useEffect(() => {
     let active = true;
@@ -115,6 +139,16 @@ export default function YouTubePages({ page, user, videos, videoUrls, savedVideo
               </article>)}
             </div>
           )}
+          <h2 className="section-title" style={{marginTop:28}}>YouTube Shorts</h2>
+          {shortsLoading ? <p className="muted">YouTube Shorts لوڈ ہو رہی ہیں...</p> : null}
+          {shortsError && <div className="notice">{shortsError}</div>}
+          {youtubeShorts.length > 0 && <div className="shorts-feed">
+            {youtubeShorts.map(item => <article className="short-card" key={item.videoId}>
+              <iframe src={`https://www.youtube-nocookie.com/embed/${item.videoId}?playsinline=1&rel=0`} title={item.title} allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen style={{width:"100%",height:"100%",border:0,background:"#000"}} />
+              <div className="short-caption"><strong>{item.title}</strong><span>{item.channelTitle}</span><a className="profile-link" href={`https://www.youtube.com/shorts/${item.videoId}`} target="_blank" rel="noreferrer">Open on YouTube</a></div>
+            </article>)}
+          </div>}
+          {!shortsLoading && !shortsError && youtubeShorts.length === 0 && videos.length === 0 && <div className="notice">فی الحال کوئی Short دستیاب نہیں۔ بعد میں دوبارہ کوشش کریں۔</div>}
         </>
       ) : page === "subscriptions" ? (
         !user ? <div className="notice">اپنے subscribed channels کی ویڈیوز دیکھنے کے لیے لاگ اِن کریں۔ <button className="profile-link" onClick={onLogin}>Login</button></div>
