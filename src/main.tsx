@@ -1676,7 +1676,7 @@ function App() {
           </section>
         </main>
       ) : ["shorts", "subscriptions", "explore", "library"].includes(page) ? (
-        <YouTubePages page={page as "shorts" | "subscriptions" | "explore" | "library"} user={user} videos={myVideos} videoUrls={videoUrls} savedVideoIds={savedVideoIds} onLogin={() => setPage("auth")} onWatch={() => {}} onChannel={openProfile} />
+        <YouTubePages page={page as "shorts" | "subscriptions" | "explore" | "library"} user={user} videos={myVideos} videoUrls={videoUrls} savedVideoIds={savedVideoIds} onLogin={() => setPage("auth")} onWatch={(video) => handleVideoPlaybackStart(video.id)} onChannel={openProfile} />
       ) : page === "profile" ? (
         <main>
           <section className="hero"><div className="tag">YOUR TUBEXA ACCOUNT</div><h1>My <span>Profile</span></h1><p className="sub">اپنا نام، Username، تصویر، کور فوٹو اور تعارف تبدیل کریں۔</p></section>
