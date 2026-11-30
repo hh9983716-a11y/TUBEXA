@@ -95,7 +95,7 @@ export default function YouTubePages({ page, user, videos, videoUrls, savedVideo
   }, [page, user]);
 
   const heading = page === "shorts" ? "Shorts" : page === "subscriptions" ? "Subscriptions" : page === "explore" ? "Explore" : "Library";
-  const list = page === "subscriptions" ? subscribedVideos : page === "library" ? videos.filter(video => savedVideoIds.includes(video.id) || savedIds.includes(video.id)) : videos;
+  const list = page === "subscriptions" ? subscribedVideos : page === "library" ? videos.filter(video => savedIds.includes(video.id)) : videos;
   const urls = page === "subscriptions" ? subscribedUrls : videoUrls;
 
   return (
@@ -140,7 +140,28 @@ export default function YouTubePages({ page, user, videos, videoUrls, savedVideo
           <div className="card-info"><h3>{video.title}</h3><div className="muted">Watch Later · {video.category}</div><button className="primary" onClick={() => setWatchingVideo(video)}>Watch</button><button className="profile-link" onClick={() => void toggleSave(video)}>Remove from Library</button></div>
         </article>)}</div>
       )}
+      {watchingVideo && (
+        <div className="watch-overlay" role="dialog" aria-modal="true" aria-label="Video player" onClick={() => setWatchingVideo(null)}>
+          <section className="watch-panel" onClick={event => event.stopPropagation()}>
+            <div className="watch-header"><strong>{watchingVideo.title}</strong><button className="profile-link" onClick={() => setWatchingVideo(null)}>✕ Close</button></div>
+            {(urls[watchingVideo.id] || videoUrls[watchingVideo.id]) ? (
+              <video className="watch-player" src={urls[watchingVideo.id] || videoUrls[watchingVideo.id]} controls autoPlay playsInline />
+            ) : <div className="notice">Video preview is not available right now.</div>}
+            <div className="watch-actions">
+              <button className="profile-link" onClick={() => void toggleLike(watchingVideo)}>{likedIds.includes(watchingVideo.id) ? "♥ Liked" : "♡ Like"}</button>
+              <button className="profile-link" onClick={() => void toggleSave(watchingVideo)}>{savedIds.includes(watchingVideo.id) ? "✓ Saved" : "＋ Save to Library"}</button>
+              <button className="profile-link" onClick={() => { setWatchingVideo(null); onChannel(watchingVideo.owner_id); }}>Open channel</button>
+            </div>
+          </section>
+        </div>
+      )}
       <style>{`
+        .short-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+        .watch-overlay{position:fixed;inset:0;z-index:1000;background:#000d;display:grid;place-items:center;padding:16px}
+        .watch-panel{width:min(100%,1000px);max-height:94dvh;overflow:auto;background:#111;color:#fff;border:1px solid #39343d;border-radius:16px;padding:14px}
+        .watch-header,.watch-actions{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+        .watch-player{width:100%;max-height:72dvh;background:#000;object-fit:contain}
+
         .shorts-feed{display:grid;grid-template-columns:minmax(260px,430px);justify-content:center;gap:18px}
         .short-card{height:min(78vh,760px);min-height:480px;position:relative;background:#050505;border:1px solid #34313a;border-radius:18px;overflow:hidden;scroll-snap-align:start}
         .shorts-feed{scroll-snap-type:y mandatory}
