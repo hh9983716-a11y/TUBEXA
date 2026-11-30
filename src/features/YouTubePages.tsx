@@ -26,7 +26,7 @@ export default function YouTubePages({ page, user, videos, videoUrls, savedVideo
   const [likedIds, setLikedIds] = useState<string[]>([]);
   const [savedIds, setSavedIds] = useState<string[]>([]);
   const [actionMessage, setActionMessage] = useState("");
-  const [historyRows, setHistoryRows] = useState<Array<{video_id: string; created_at: string}>>([]);
+  const [historyRows, setHistoryRows] = useState<Array<{id: string; video_id: string; created_at: string}>>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
 
   useEffect(() => {
@@ -102,14 +102,14 @@ export default function YouTubePages({ page, user, videos, videoUrls, savedVideo
       if (page !== "history") return;
       if (!user) { setHistoryRows([]); return; }
       setHistoryLoading(true);
-      const { data, error } = await supabase.from("video_views")
-        .select("video_id,created_at")
+      const { data, error } = await supabase.from("watch_history")
+        .select("id,video_id,created_at")
         .eq("viewer_id", user.id)
         .order("created_at", { ascending: false })
         .limit(100);
       if (!active) return;
       if (error) setActionMessage("Watch history could not be loaded: " + error.message);
-      else setHistoryRows((data ?? []) as Array<{video_id: string; created_at: string}>);
+      else setHistoryRows((data ?? []) as Array<{id: string; video_id: string; created_at: string}>);
       setHistoryLoading(false);
     }
     void loadHistory();
@@ -161,7 +161,7 @@ export default function YouTubePages({ page, user, videos, videoUrls, savedVideo
         : <div className="grid">{historyRows.map(row => {
           const video = videos.find(item => item.id === row.video_id);
           if (!video) return null;
-          return <article className="card" key={row.video_id}>
+          return <article className="card" key={row.id}>
             {(videoUrls[video.id]) ? <video className="video-preview" src={videoUrls[video.id]} controls playsInline preload="metadata" /> : <div className="thumb">▶</div>}
             <div className="card-info"><h3>{video.title}</h3><div className="muted">Watched {new Date(row.created_at).toLocaleString()}</div><div className="short-actions"><button className="primary" onClick={() => setWatchingVideo(video)}>Watch again</button><button className="profile-link" onClick={() => onChannel(video.owner_id)}>Open channel</button></div></div>
           </article>;
