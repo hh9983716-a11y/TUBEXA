@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import ReactDOM from "react-dom/client";
 import { supabase } from "./lib/supabase";
+import YouTubePages from "./features/YouTubePages";
 
 type Video = {
   id: string;
@@ -1573,6 +1574,10 @@ function App() {
         <div className="logo" onClick={() => setPage("home")} style={{ cursor: "pointer" }}>TUBE<span>XA</span></div>
         <div className="nav">
           <button className={page === "home" ? "active" : ""} onClick={() => setPage("home")}>Home</button>
+          <button className={page === "shorts" ? "active" : ""} onClick={() => setPage("shorts")}>Shorts</button>
+          <button className={page === "subscriptions" ? "active" : ""} onClick={() => setPage("subscriptions")}>Subscriptions</button>
+          <button className={page === "explore" ? "active" : ""} onClick={() => setPage("explore")}>Explore</button>
+          <button className={page === "library" ? "active" : ""} onClick={() => setPage("library")}>Library</button>
           <button onClick={() => { setPage("upload"); setStatus(""); }}>Upload Video</button>
           {user && <button className={page === "profile" ? "active" : ""} onClick={() => { loadOwnProfile(); setPage("profile"); }}>My Profile</button>}
           {user ? <button onClick={handleLogout}>Logout</button> : <button className={page === "auth" ? "active" : ""} onClick={() => setPage("auth")}>Login / Sign Up</button>}
@@ -1625,6 +1630,8 @@ function App() {
             </div>
           </section>
         </main>
+      ) : ["shorts", "subscriptions", "explore", "library"].includes(page) ? (
+        <YouTubePages page={page as "shorts" | "subscriptions" | "explore" | "library"} user={user} videos={myVideos} videoUrls={videoUrls} savedVideoIds={savedVideoIds} onLogin={() => setPage("auth")} onWatch={() => {}} onChannel={openProfile} />
       ) : page === "profile" ? (
         <main>
           <section className="hero"><div className="tag">YOUR TUBEXA ACCOUNT</div><h1>My <span>Profile</span></h1><p className="sub">اپنا نام، Username، تصویر، کور فوٹو اور تعارف تبدیل کریں۔</p></section>
