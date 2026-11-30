@@ -12,6 +12,18 @@ type Video = {
   content_type: string | null;
   file_size: number | null;
   created_at: string;
+  is_short?: boolean;
+};
+
+type SavedYouTubeVideo = {
+  id: string;
+  user_id: string;
+  video_id: string;
+  title: string;
+  channel_title: string;
+  thumbnail: string | null;
+  youtube_url: string;
+  created_at: string;
 };
 
 type Profile = {
@@ -75,6 +87,9 @@ function App() {
   const [youtubeSearchLoading, setYoutubeSearchLoading] = useState(false);
   const [youtubeSearchError, setYoutubeSearchError] = useState("");
   const [videoFile, setVideoFile] = useState<File | null>(null);
+  const [isShortUpload, setIsShortUpload] = useState(false);
+  const [savedYouTubeVideos, setSavedYouTubeVideos] = useState<SavedYouTubeVideo[]>([]);
+  const [youtubeSaveLoading, setYoutubeSaveLoading] = useState<string | null>(null);
   const [status, setStatus] = useState("");
   const [uploading, setUploading] = useState(false);
 
@@ -320,6 +335,55 @@ function App() {
     loadSubscriptionState();
     return () => { active = false; };
   }, [viewedProfile, user]);
+
+  useEffect(() => {
+    let active = true;
+    async function loadSavedYouTubeVideos() {
+      if (!user) { setSavedYouTubeVideos([]); return; }
+      const { data, error } = await supabase.from("youtube_saved_videos")
+        .select("id,user_id,video_id,title,channel_title,thumbnail,youtube_url,created_at")
+        .eq("user_id", user.id).order("created_at", { ascending: false });
+      if (!active) return;
+      if (error) { console.error("Could not load saved YouTube videos:", error.message); return; }
+      setSavedYouTubeVideos((data ?? []) as SavedYouTubeVideo[]);
+    }
+    void loadSavedYouTubeVideos();
+    return () => { active = false; };
+  }, [user]);
+
+  async function toggleSaveYouTubeVideo(item: { videoId: string; title: string; channelTitle?: string; thumbnail?: string }) {
+    if (!user) { setPage("auth"); return; }
+    if (youtubeSaveLoading) return;
+    setYoutubeSaveLoading(item.videoId);
+    try {
+      const existing = savedYouTubeVideos.find(video => video.video_id === item.videoId);
+      if (existing) {
+        const { error } = await supabase.from("youtube_saved_videos").delete()
+          .eq("user_id", user.id).eq("video_id", item.videoId);
+        if (error) throw error;
+        setSavedYouTubeVideos(current => current.filter(video => video.video_id !== item.videoId));
+        setStatus("YouTube video removed from your TUBEXA Library.");
+      } else {
+        const payload = {
+          user_id: user.id,
+          video_id: item.videoId,
+          title: item.title || "YouTube video",
+          channel_title: item.channelTitle || "",
+          thumbnail: item.thumbnail || null,
+          youtube_url: `https://www.youtube.com/watch?v=${item.videoId}`,
+        };
+        const { data, error } = await supabase.from("youtube_saved_videos")
+          .insert(payload).select("id,user_id,video_id,title,channel_title,thumbnail,youtube_url,created_at").single();
+        if (error) throw error;
+        setSavedYouTubeVideos(current => [data as SavedYouTubeVideo, ...current]);
+        setStatus("YouTube video saved to your TUBEXA Library.");
+      }
+    } catch (error: any) {
+      setStatus("Could not update YouTube Library: " + (error?.message || "Please try again."));
+    } finally {
+      setYoutubeSaveLoading(null);
+    }
+  }
 
   useEffect(() => {
     let active = true;
@@ -1218,10 +1282,12 @@ function App() {
         storage_path: path,
         content_type: file.type,
         file_size: file.size,
+        is_short: isShortUpload,
       });
       if (insertError) throw insertError;
 
       setVideoFile(null);
+      setIsShortUpload(false);
       const input = document.getElementById("video-upload") as HTMLInputElement | null;
       if (input) input.value = "";
       setStatus("Video uploaded successfully!");
@@ -1724,7 +1790,7 @@ function App() {
           </section>
         </main>
       ) : ["shorts", "subscriptions", "explore", "library"].includes(page) ? (
-        <YouTubePages page={page as "shorts" | "subscriptions" | "explore" | "library"} user={user} videos={myVideos} videoUrls={videoUrls} savedVideoIds={savedVideoIds} onLogin={() => setPage("auth")} onWatch={(video) => handleVideoPlaybackStart(video.id)} onOpenVideo={(video) => { setActiveTubexaVideo(video); void refreshVideoPlaybackUrl(video, "main"); }} onChannel={openProfile} />
+        <YouTubePages page={page as "shorts" | "subscriptions" | "explore" | "library"} user={user} videos={myVideos} videoUrls={videoUrls} savedVideoIds={savedVideoIds} savedYouTubeVideos={savedYouTubeVideos} onSaveYouTube={toggleSaveYouTubeVideo} onWatchYouTube={(video) => { setActiveYouTubeVideo({ videoId: video.video_id, title: video.title, channelTitle: video.channel_title, thumbnail: video.thumbnail || "", publishedAt: video.created_at }); }} onLogin={() => setPage("auth")} onWatch={(video) => handleVideoPlaybackStart(video.id)} onOpenVideo={(video) => { setActiveTubexaVideo(video); void refreshVideoPlaybackUrl(video, "main"); }} onChannel={openProfile} />
       ) : page === "profile" ? (
         <main>
           <section className="hero"><div className="tag">YOUR TUBEXA ACCOUNT</div><h1>My <span>Profile</span></h1><p className="sub">اپنا نام، Username، تصویر، کور فوٹو اور تعارف تبدیل کریں۔</p></section>
@@ -1828,6 +1894,7 @@ function App() {
                     {item.description && <p className="muted" style={{ margin: "8px 0", lineHeight: 1.5 }}>{item.description.length > 150 ? item.description.slice(0, 150) + "…" : item.description}</p>}
                     {item.publishedAt && <div className="muted" style={{ fontSize: 12 }}>Published {new Date(item.publishedAt).toLocaleDateString()}</div>}
                     <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
+                      <button className="profile-link" onClick={() => void toggleSaveYouTubeVideo(item)} disabled={youtubeSaveLoading === item.videoId}>{youtubeSaveLoading === item.videoId ? "Saving..." : savedYouTubeVideos.some(saved => saved.video_id === item.videoId) ? "✓ Saved in Library" : "＋ Save to TUBEXA Library"}</button>
                       <button className="primary" onClick={() => { setActiveYouTubeVideo(item); setVideoId(item.videoId); setYoutubeUrl(`https://www.youtube.com/watch?v=${item.videoId}`); setStatus(""); }}>Watch in TUBEXA</button>
                       {item.channelId && <a className="profile-link" href={`https://www.youtube.com/channel/${item.channelId}`} target="_blank" rel="noreferrer">Open Channel ↗</a>}
                     </div>
