@@ -68,6 +68,8 @@ function App() {
   const [uploadCategory, setUploadCategory] = useState("Entertainment");
   const [youtubeUrl, setYoutubeUrl] = useState("");
   const [videoId, setVideoId] = useState("");
+  const [activeYouTubeVideo, setActiveYouTubeVideo] = useState<{ videoId: string; title: string; channelTitle: string; thumbnail: string; publishedAt: string } | null>(null);
+  const [activeTubexaVideo, setActiveTubexaVideo] = useState<Video | null>(null);
   const [youtubeSearchInput, setYoutubeSearchInput] = useState("");
   const [youtubeSearchResults, setYoutubeSearchResults] = useState<Array<{ videoId: string; title: string; channelTitle: string; thumbnail: string; publishedAt: string }>>([]);
   const [youtubeSearchLoading, setYoutubeSearchLoading] = useState(false);
@@ -1406,6 +1408,14 @@ function App() {
     button,input,select,textarea{font:inherit}
     button{cursor:pointer}
     button:disabled{opacity:.6;cursor:not-allowed}
+    .tubexa-watch-overlay{position:fixed;inset:0;z-index:100;background:#050508f2;display:grid;place-items:center;padding:14px;overflow:auto}
+    .tubexa-watch-page{width:min(1100px,100%);max-height:96vh;overflow:auto;background:#101015;border:1px solid #38343e;border-radius:16px;padding:18px}
+    .tubexa-watch-top{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;margin-bottom:14px}
+    .tubexa-watch-top h2{margin:8px 0;font-size:clamp(19px,3vw,28px)}
+    .tubexa-watch-frame{width:100%;aspect-ratio:16/9;background:#000;border-radius:12px;overflow:hidden}
+    .tubexa-watch-frame iframe{width:100%;height:100%;border:0}
+    .tubexa-watch-native{width:100%;max-height:70vh;background:#000;border-radius:12px}
+    .tubexa-watch-actions{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0}
     .app{min-height:100vh;background:radial-gradient(ellipse at top,#24101b,#090a0e 48%)}
     .topbar{min-height:72px;padding:12px 5%;display:flex;align-items:center;justify-content:space-between;gap:15px;border-bottom:1px solid #29252b;background:#0b0b0dee;position:sticky;top:0;z-index:5;flex-wrap:wrap}
     .logo{font-size:27px;font-weight:900;letter-spacing:2px;white-space:nowrap}
@@ -1592,6 +1602,25 @@ function App() {
         )}
       </header>
 
+      {(activeYouTubeVideo || activeTubexaVideo) && (
+        <div className="tubexa-watch-overlay" role="dialog" aria-modal="true" aria-label="TUBEXA video watch page" onClick={() => { setActiveYouTubeVideo(null); setActiveTubexaVideo(null); }}>
+          <section className="tubexa-watch-page" onClick={event => event.stopPropagation()}>
+            <div className="tubexa-watch-top"><div><span className="tag">TUBEXA WATCH</span><h2>{activeYouTubeVideo?.title || activeTubexaVideo?.title}</h2><p className="muted">{activeYouTubeVideo?.channelTitle || "TUBEXA Creator"}</p></div><button className="profile-link" onClick={() => { setActiveYouTubeVideo(null); setActiveTubexaVideo(null); }}>✕ Close</button></div>
+            {activeYouTubeVideo ? (
+              <div className="tubexa-watch-frame"><iframe src={`https://www.youtube-nocookie.com/embed/${activeYouTubeVideo.videoId}?playsinline=1&rel=0`} title={activeYouTubeVideo.title} allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen /></div>
+            ) : activeTubexaVideo && videoUrls[activeTubexaVideo.id] ? (
+              <video className="tubexa-watch-native" src={videoUrls[activeTubexaVideo.id]} controls autoPlay playsInline onPlay={() => handleVideoPlaybackStart(activeTubexaVideo.id)} onError={() => { void refreshVideoPlaybackUrl(activeTubexaVideo, "main"); }} />
+            ) : <div className="notice">Video is not available. Please refresh and try again.</div>}
+            {activeTubexaVideo && <div className="tubexa-watch-actions">
+              <button className="profile-link" onClick={() => void toggleVideoLike(activeTubexaVideo.id)}>{likedVideos.includes(activeTubexaVideo.id) ? "♥ Liked" : "♡ Like"}</button>
+              <button className="profile-link" onClick={() => void toggleVideoSave(activeTubexaVideo.id)}>{savedVideoIds.includes(activeTubexaVideo.id) ? "✓ Saved" : "＋ Save to Library"}</button>
+              <button className="profile-link" onClick={() => { const id=activeTubexaVideo.owner_id; setActiveTubexaVideo(null); openProfile(id); }}>Visit Channel</button>
+            </div>}
+            {activeTubexaVideo && renderVideoComments(activeTubexaVideo.id)}
+            {activeYouTubeVideo && <div className="notice">YouTube playback and its standard controls are provided by YouTube's embedded player.</div>}
+          </section>
+        </div>
+      )}
       {page === "auth" ? (
         <main>
           <section className="hero"><div className="tag">WELCOME TO TUBEXA</div><h1>Your Account.<br /><span>Your Video World.</span></h1><p className="sub">Create your account or log in to continue.</p></section>
@@ -1689,7 +1718,7 @@ function App() {
                 {profileVideos.map(video => (
                   <article className="card" key={video.id}>
                     {playingVideo === video.id && profileVideoUrls[video.id] ? <video className="video-preview" src={profileVideoUrls[video.id]} controls playsInline onPlay={() => handleVideoPlaybackStart(video.id)} onError={() => { void refreshVideoPlaybackUrl(video, "profile"); }} /> : <div className="thumb">▶️</div>}
-                    <div className="card-info"><h3>{video.title}</h3><div className="muted">Views: {videoViewCounts[video.id] ?? 0} · Unique signed-in viewers</div><button className="primary" disabled={!profileVideoUrls[video.id]} onClick={() => setPlayingVideo(playingVideo === video.id ? null : video.id)}>{playingVideo === video.id ? "Close Player" : "Play"}</button><button className="profile-link" style={{ marginTop: 10 }} onClick={() => toggleVideoLike(video.id)} disabled={likeLoading === video.id}>{likeLoading === video.id ? "Please wait..." : likedVideos.includes(video.id) ? "♥ Liked" : "♡ Like"}</button><button className="profile-link" style={{ marginTop: 10 }} onClick={() => toggleVideoSave(video.id)} disabled={saveLoading === video.id}>{saveLoading === video.id ? "Please wait..." : savedVideoIds.includes(video.id) ? "✓ Saved" : "＋ Save"}</button></div>
+                    <div className="card-info"><h3>{video.title}</h3><div className="muted">Views: {videoViewCounts[video.id] ?? 0} · Unique signed-in viewers</div><button className="primary" disabled={!profileVideoUrls[video.id]} onClick={() => setActiveTubexaVideo(video)}>Watch Video</button><button className="profile-link" style={{ marginTop: 10 }} onClick={() => toggleVideoLike(video.id)} disabled={likeLoading === video.id}>{likeLoading === video.id ? "Please wait..." : likedVideos.includes(video.id) ? "♥ Liked" : "♡ Like"}</button><button className="profile-link" style={{ marginTop: 10 }} onClick={() => toggleVideoSave(video.id)} disabled={saveLoading === video.id}>{saveLoading === video.id ? "Please wait..." : savedVideoIds.includes(video.id) ? "✓ Saved" : "＋ Save"}</button></div>
                     {renderVideoComments(video.id)}
                   </article>
                 ))}
@@ -1730,7 +1759,7 @@ function App() {
                     {item.description && <p className="muted" style={{ margin: "8px 0", lineHeight: 1.5 }}>{item.description.length > 150 ? item.description.slice(0, 150) + "…" : item.description}</p>}
                     {item.publishedAt && <div className="muted" style={{ fontSize: 12 }}>Published {new Date(item.publishedAt).toLocaleDateString()}</div>}
                     <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
-                      <button className="primary" onClick={() => { setVideoId(item.videoId); setYoutubeUrl(`https://www.youtube.com/watch?v=${item.videoId}`); setStatus(""); }}>Watch in TUBEXA</button>
+                      <button className="primary" onClick={() => { setActiveYouTubeVideo(item); setVideoId(item.videoId); setYoutubeUrl(`https://www.youtube.com/watch?v=${item.videoId}`); setStatus(""); }}>Watch in TUBEXA</button>
                       {item.channelId && <a className="profile-link" href={`https://www.youtube.com/channel/${item.channelId}`} target="_blank" rel="noreferrer">Open Channel ↗</a>}
                     </div>
                   </div>
@@ -1767,7 +1796,7 @@ function App() {
                     <div className="card-info">
                       <h3>{video.title}</h3><div className="muted">Views: {videoViewCounts[video.id] ?? 0} · Unique signed-in viewers</div>
                       <div className="muted">{video.file_size ? (video.file_size / (1024 * 1024)).toFixed(1) + " MB" : ""}</div>
-                      <button className="profile-link" style={{ marginTop: 10 }} onClick={() => openProfile(video.owner_id)}>View Creator Channel</button>
+                      <button className="profile-link" style={{ marginTop: 10 }} onClick={() => openProfile(video.owner_id)}>View Creator Channel</button><button className="primary" style={{ marginTop: 10 }} disabled={!videoUrls[video.id]} onClick={() => setActiveTubexaVideo(video)}>Watch Video</button>
                       <div className="video-actions"><button className="primary" disabled={!videoUrls[video.id]} onClick={() => { setPlayingVideo(playingVideo === video.id ? null : video.id); setSettingsVideo(null); }}>{playingVideo === video.id ? "Close Player" : "Play"}</button><button className="profile-link" onClick={() => toggleVideoLike(video.id)} disabled={likeLoading === video.id}>{likeLoading === video.id ? "Please wait..." : likedVideos.includes(video.id) ? "♥ Liked" : "♡ Like"}</button><button className="profile-link" onClick={() => toggleVideoSave(video.id)} disabled={saveLoading === video.id}>{saveLoading === video.id ? "Please wait..." : savedVideoIds.includes(video.id) ? "✓ Saved" : "＋ Save"}</button></div>
                     </div>
                     {renderVideoComments(video.id)}
