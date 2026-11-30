@@ -3,11 +3,11 @@ import { supabase } from "../lib/supabase";
 
 type Video = {
   id: string; title: string; category: string; owner_id: string;
-  storage_path: string; content_type: string | null; file_size: number | null; created_at: string;
+  storage_path: string; content_type: string | null; file_size: number | null; created_at: string; is_short: boolean;
 };
 
 type Props = {
-  page: "shorts" | "subscriptions" | "explore" | "library";
+  page: "shorts" | "subscriptions" | "explore" | "library" | "history";
   user: any;
   videos: Video[];
   videoUrls: Record<string, string>;
@@ -26,6 +26,8 @@ export default function YouTubePages({ page, user, videos, videoUrls, savedVideo
   const [likedIds, setLikedIds] = useState<string[]>([]);
   const [savedIds, setSavedIds] = useState<string[]>([]);
   const [actionMessage, setActionMessage] = useState("");
+  const [historyRows, setHistoryRows] = useState<Array<{video_id: string; created_at: string}>>([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -94,8 +96,28 @@ export default function YouTubePages({ page, user, videos, videoUrls, savedVideo
     return () => { active = false; };
   }, [page, user]);
 
-  const heading = page === "shorts" ? "Shorts" : page === "subscriptions" ? "Subscriptions" : page === "explore" ? "Explore" : "Library";
-  const list = page === "subscriptions" ? subscribedVideos : page === "library" ? videos.filter(video => savedIds.includes(video.id)) : videos;
+  useEffect(() => {
+    let active = true;
+    async function loadHistory() {
+      if (page !== "history") return;
+      if (!user) { setHistoryRows([]); return; }
+      setHistoryLoading(true);
+      const { data, error } = await supabase.from("video_views")
+        .select("video_id,created_at")
+        .eq("viewer_id", user.id)
+        .order("created_at", { ascending: false })
+        .limit(100);
+      if (!active) return;
+      if (error) setActionMessage("Watch history could not be loaded: " + error.message);
+      else setHistoryRows((data ?? []) as Array<{video_id: string; created_at: string}>);
+      setHistoryLoading(false);
+    }
+    void loadHistory();
+    return () => { active = false; };
+  }, [page, user]);
+
+  const heading = page === "shorts" ? "Shorts" : page === "subscriptions" ? "Subscriptions" : page === "explore" ? "Explore" : page === "history" ? "History" : "Library";
+  const list = page === "subscriptions" ? subscribedVideos : page === "library" ? videos.filter(video => savedIds.includes(video.id)) : page === "shorts" ? videos.filter(video => video.is_short) : page === "history" ? historyRows.map(row => videos.find(video => video.id === row.video_id)).filter((video): video is Video => !!video) : videos;
   const urls = page === "subscriptions" ? subscribedUrls : videoUrls;
 
   return (
@@ -106,9 +128,9 @@ export default function YouTubePages({ page, user, videos, videoUrls, savedVideo
       {page === "shorts" ? (
         <>
           <p className="sub">مختصر ویڈیوز دیکھیں۔ ہر ویڈیو کو عمودی اسکرول کے ساتھ دیکھ سکتے ہیں۔</p>
-          {videos.length === 0 ? <div className="notice">ابھی کوئی ویڈیو موجود نہیں۔ پہلے ویڈیو اپلوڈ کریں۔</div> : (
+          {list.length === 0 ? <div className="notice">ابھی کوئی Short موجود نہیں۔ ویڈیو اپلوڈ کرتے وقت “Upload as a Short” منتخب کریں۔</div> : (
             <div className="shorts-feed">
-              {videos.map(video => <article className="short-card" key={video.id}>
+              {list.map(video => <article className="short-card" key={video.id}>
                 {urls[video.id] ? <video src={urls[video.id]} controls playsInline preload="metadata" /> : <div className="short-placeholder">Video preview unavailable</div>}
                 <div className="short-caption"><strong>{video.title}</strong><span>{video.category}</span><div className="short-actions"><button className="profile-link" onClick={() => setWatchingVideo(video)}>Open video</button><button className="profile-link" onClick={() => void toggleLike(video)}>{likedIds.includes(video.id) ? "♥ Liked" : "♡ Like"}</button><button className="profile-link" onClick={() => void toggleSave(video)}>{savedIds.includes(video.id) || savedVideoIds.includes(video.id) ? "✓ Saved" : "＋ Save"}</button><button className="profile-link" onClick={() => onChannel(video.owner_id)}>Creator channel</button></div></div>
               </article>)}
@@ -132,6 +154,18 @@ export default function YouTubePages({ page, user, videos, videoUrls, savedVideo
             <div className="card-info"><h3>{video.title}</h3><div className="muted">{video.category}</div><div className="short-actions"><button className="primary" onClick={() => setWatchingVideo(video)}>Watch</button><button className="profile-link" onClick={() => void toggleLike(video)}>{likedIds.includes(video.id) ? "♥ Liked" : "♡ Like"}</button><button className="profile-link" onClick={() => void toggleSave(video)}>{savedIds.includes(video.id) || savedVideoIds.includes(video.id) ? "✓ Saved" : "＋ Save"}</button><button className="profile-link" onClick={() => onChannel(video.owner_id)}>View channel</button></div></div>
           </article>)}</div>
         </>
+      ) : page === "history" ? (
+        !user ? <div className="notice">اپنی Watch History دیکھنے کے لیے لاگ اِن کریں۔ <button className="profile-link" onClick={onLogin}>Login</button></div>
+        : historyLoading ? <p className="muted">Loading watch history…</p>
+        : list.length === 0 ? <div className="notice">آپ کی Watch History ابھی خالی ہے۔ TUBEXA پر ویڈیوز دیکھنے کے بعد وہ یہاں نظر آئیں گی۔</div>
+        : <div className="grid">{historyRows.map(row => {
+          const video = videos.find(item => item.id === row.video_id);
+          if (!video) return null;
+          return <article className="card" key={row.video_id}>
+            {(videoUrls[video.id]) ? <video className="video-preview" src={videoUrls[video.id]} controls playsInline preload="metadata" /> : <div className="thumb">▶</div>}
+            <div className="card-info"><h3>{video.title}</h3><div className="muted">Watched {new Date(row.created_at).toLocaleString()}</div><div className="short-actions"><button className="primary" onClick={() => setWatchingVideo(video)}>Watch again</button><button className="profile-link" onClick={() => onChannel(video.owner_id)}>Open channel</button></div></div>
+          </article>;
+        })}</div>
       ) : (
         !user ? <div className="notice">Watch Later اور محفوظ ویڈیوز دیکھنے کے لیے لاگ اِن کریں۔ <button className="profile-link" onClick={onLogin}>Login</button></div>
         : list.length === 0 ? <div className="notice">آپ کی Library ابھی خالی ہے۔ ویڈیو پر Save دبانے سے وہ یہاں نظر آئے گی۔</div>
