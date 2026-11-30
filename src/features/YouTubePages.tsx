@@ -3,8 +3,10 @@ import { supabase } from "../lib/supabase";
 
 type Video = {
   id: string; title: string; category: string; owner_id: string;
-  storage_path: string; content_type: string | null; file_size: number | null; created_at: string;
+  storage_path: string; content_type: string | null; file_size: number | null; created_at: string; is_short?: boolean;
 };
+
+type SavedYouTubeVideo = { id: string; video_id: string; title: string; channel_title: string; thumbnail: string | null; youtube_url: string; created_at: string; };
 
 type Props = {
   page: "shorts" | "subscriptions" | "explore" | "library";
@@ -12,13 +14,16 @@ type Props = {
   videos: Video[];
   videoUrls: Record<string, string>;
   savedVideoIds: string[];
+  savedYouTubeVideos: SavedYouTubeVideo[];
+  onSaveYouTube: (item: { videoId: string; title: string; channelTitle?: string; thumbnail?: string }) => void;
+  onWatchYouTube: (video: SavedYouTubeVideo) => void;
   onLogin: () => void;
   onWatch: (video: Video) => void;
   onOpenVideo: (video: Video) => void;
   onChannel: (ownerId: string) => void;
 };
 
-export default function YouTubePages({ page, user, videos, videoUrls, savedVideoIds, onLogin, onWatch, onOpenVideo, onChannel }: Props) {
+export default function YouTubePages({ page, user, videos, videoUrls, savedVideoIds, savedYouTubeVideos, onSaveYouTube, onWatchYouTube, onLogin, onWatch, onOpenVideo, onChannel }: Props) {
   const [subscribedVideos, setSubscribedVideos] = useState<Video[]>([]);
   const [subscribedUrls, setSubscribedUrls] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
@@ -119,6 +124,7 @@ export default function YouTubePages({ page, user, videos, videoUrls, savedVideo
     return () => { active = false; };
   }, [page, user]);
 
+  const shortVideos = videos.filter(video => video.is_short === true);
   const heading = page === "shorts" ? "Shorts" : page === "subscriptions" ? "Subscriptions" : page === "explore" ? "Explore" : "Library";
   const list = page === "subscriptions" ? subscribedVideos : page === "library" ? videos.filter(video => savedIds.includes(video.id)) : videos;
   const urls = page === "subscriptions" ? subscribedUrls : videoUrls;
@@ -131,11 +137,11 @@ export default function YouTubePages({ page, user, videos, videoUrls, savedVideo
       {page === "shorts" ? (
         <>
           <p className="sub">مختصر ویڈیوز دیکھیں۔ ہر ویڈیو کو عمودی اسکرول کے ساتھ دیکھ سکتے ہیں۔</p>
-          {videos.length === 0 ? <div className="notice">ابھی TUBEXA پر کوئی Short اپلوڈ نہیں ہوئی۔ ویڈیو اپلوڈ کرنے کے بعد یہاں نظر آئے گی۔</div> : (
+          {shortVideos.length === 0 ? <div className="notice">ابھی TUBEXA پر کوئی Short اپلوڈ نہیں ہوئی۔ Upload Video میں "Upload as a Short" منتخب کریں۔</div> : (
             <div className="shorts-feed">
-              {videos.map(video => <article className="short-card" key={video.id}>
+              {shortVideos.map(video => <article className="short-card" key={video.id}>
                 {urls[video.id] ? <video src={urls[video.id]} controls playsInline preload="metadata" onPlay={() => onWatch(video)} onError={() => onOpenVideo(video)} /> : <div className="short-placeholder">Video preview unavailable</div>}
-                <div className="short-caption"><strong>{video.title}</strong><span>{video.category}</span><div className="short-actions"><button className="profile-link" onClick={() => onOpenVideo(video)}>Open video</button><button className="profile-link" onClick={() => void toggleLike(video)}>{likedIds.includes(video.id) ? "♥ Liked" : "♡ Like"}</button><button className="profile-link" onClick={() => void toggleSave(video)}>{savedIds.includes(video.id) || savedVideoIds.includes(video.id) ? "✓ Saved" : "＋ Save"}</button><button className="profile-link" onClick={() => onChannel(video.owner_id)}>Creator channel</button></div></div>
+                <div className="short-caption"><strong>{video.title}</strong><span>{video.category}</span><div className="short-actions"><button className="profile-link" onClick={() => onOpenVideo(video)}>Watch & Comments</button><button className="profile-link" onClick={() => void toggleLike(video)}>{likedIds.includes(video.id) ? "♥ Liked" : "♡ Like"}</button><button className="profile-link" onClick={() => void toggleSave(video)}>{savedIds.includes(video.id) || savedVideoIds.includes(video.id) ? "✓ Saved" : "＋ Save"}</button><button className="profile-link" onClick={() => onChannel(video.owner_id)}>Creator channel</button></div></div>
               </article>)}
             </div>
           )}
@@ -145,7 +151,7 @@ export default function YouTubePages({ page, user, videos, videoUrls, savedVideo
           {youtubeShorts.length > 0 && <div className="shorts-feed">
             {youtubeShorts.map(item => <article className="short-card" key={item.videoId}>
               <iframe src={`https://www.youtube-nocookie.com/embed/${item.videoId}?playsinline=1&rel=0`} title={item.title} allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen style={{width:"100%",height:"100%",border:0,background:"#000"}} />
-              <div className="short-caption"><strong>{item.title}</strong><span>{item.channelTitle}</span><a className="profile-link" href={`https://www.youtube.com/shorts/${item.videoId}`} target="_blank" rel="noreferrer">Open on YouTube</a></div>
+              <div className="short-caption"><strong>{item.title}</strong><span>{item.channelTitle}</span><div className="short-actions"><button className="profile-link" onClick={() => onSaveYouTube(item)}>{savedYouTubeVideos.some(saved => saved.video_id === item.videoId) ? "✓ Saved in Library" : "＋ Save to Library"}</button><a className="profile-link" href={`https://www.youtube.com/shorts/${item.videoId}`} target="_blank" rel="noreferrer">Open on YouTube</a></div></div>
             </article>)}
           </div>}
           {!shortsLoading && !shortsError && youtubeShorts.length === 0 && videos.length === 0 && <div className="notice">فی الحال کوئی Short دستیاب نہیں۔ بعد میں دوبارہ کوشش کریں۔</div>}
@@ -169,11 +175,24 @@ export default function YouTubePages({ page, user, videos, videoUrls, savedVideo
         </>
       ) : (
         !user ? <div className="notice">Watch Later اور محفوظ ویڈیوز دیکھنے کے لیے لاگ اِن کریں۔ <button className="profile-link" onClick={onLogin}>Login</button></div>
-        : list.length === 0 ? <div className="notice">آپ کی Library ابھی خالی ہے۔ ویڈیو پر Save دبانے سے وہ یہاں نظر آئے گی۔</div>
+        : list.length === 0 && savedYouTubeVideos.length === 0 ? <div className="notice">آپ کی Library ابھی خالی ہے۔ ویڈیو پر Save دبانے سے وہ یہاں نظر آئے گی۔</div>
         : <div className="grid">{list.map(video => <article className="card" key={video.id}>
           {urls[video.id] ? <video className="video-preview" src={urls[video.id]} controls playsInline onPlay={() => onWatch(video)} onError={() => onOpenVideo(video)} /> : <div className="thumb">▶</div>}
           <div className="card-info"><h3>{video.title}</h3><div className="muted">Watch Later · {video.category}</div><button className="primary" onClick={() => onOpenVideo(video)}>Watch</button><button className="profile-link" onClick={() => void toggleSave(video)}>Remove from Library</button></div>
         </article>)}</div>
+      )}
+      {page === "library" && savedYouTubeVideos.length > 0 && (
+        <section style={{ marginTop: 30 }}>
+          <h2 className="section-title">Saved YouTube Videos</h2>
+          <div className="grid">
+            {savedYouTubeVideos.map(video => <article className="card" key={video.id}>
+              {video.thumbnail && <img src={video.thumbnail} alt="" style={{width:"100%",aspectRatio:"16 / 9",objectFit:"cover"}} />}
+              <div className="card-info"><h3>{video.title}</h3><div className="muted">{video.channel_title || "YouTube"}</div>
+                <div className="short-actions"><button className="primary" onClick={() => onWatchYouTube(video)}>Watch in TUBEXA</button><a className="profile-link" href={video.youtube_url} target="_blank" rel="noreferrer">Open on YouTube</a><button className="profile-link" onClick={() => onSaveYouTube({videoId:video.video_id,title:video.title,channelTitle:video.channel_title,thumbnail:video.thumbnail || ""})}>Remove from Library</button></div>
+              </div>
+            </article>)}
+          </div>
+        </section>
       )}
       {watchingVideo && (
         <div className="watch-overlay" role="dialog" aria-modal="true" aria-label="Video player" onClick={() => setWatchingVideo(null)}>
