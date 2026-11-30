@@ -1595,6 +1595,7 @@ function App() {
           <button className={page === "explore" ? "active" : ""} onClick={() => setPage("explore")}>Explore</button>
           <button className={page === "library" ? "active" : ""} onClick={() => setPage("library")}>Library</button>
           <button className={page === "history" ? "active" : ""} onClick={() => setPage("history")}>History</button>
+          <button className={page === "notifications" ? "active" : ""} onClick={() => setPage("notifications")}>Notifications</button>
           <button onClick={() => { setPage("upload"); setStatus(""); }}>Upload Video</button>
           {user && <button className={page === "profile" ? "active" : ""} onClick={() => { loadOwnProfile(); setPage("profile"); }}>My Profile</button>}
           {user ? <button onClick={handleLogout}>Logout</button> : <button className={page === "auth" ? "active" : ""} onClick={() => setPage("auth")}>Login / Sign Up</button>}
@@ -1647,8 +1648,8 @@ function App() {
             </div>
           </section>
         </main>
-      ) : ["shorts", "subscriptions", "explore", "library", "history"].includes(page) ? (
-        <YouTubePages page={page as "shorts" | "subscriptions" | "explore" | "library" | "history"} user={user} videos={myVideos} videoUrls={videoUrls} savedVideoIds={savedVideoIds} onLogin={() => setPage("auth")} onWatch={() => {}} onChannel={openProfile} />
+      ) : ["shorts", "subscriptions", "explore", "library", "history", "notifications"].includes(page) ? (
+        <YouTubePages page={page as "shorts" | "subscriptions" | "explore" | "library" | "history" | "notifications"} user={user} videos={myVideos} videoUrls={videoUrls} savedVideoIds={savedVideoIds} onLogin={() => setPage("auth")} onWatch={() => {}} onChannel={openProfile} />
       ) : page === "profile" ? (
         <main>
           <section className="hero"><div className="tag">YOUR TUBEXA ACCOUNT</div><h1>My <span>Profile</span></h1><p className="sub">اپنا نام، Username، تصویر، کور فوٹو اور تعارف تبدیل کریں۔</p></section>
