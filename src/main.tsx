@@ -1421,6 +1421,24 @@ function App() {
     }
   }
 
+  async function searchYouTubeTopic(topic: string) {
+    setYoutubeSearchInput(topic);
+    setYoutubeSearchResults([]);
+    setYoutubeSearchLoading(true);
+    setYoutubeSearchError("");
+    try {
+      const response = await fetch(`/api/youtube-search?q=${encodeURIComponent(topic)}`);
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload?.error || "YouTube search failed.");
+      setYoutubeSearchResults(payload.items || []);
+      if (!payload.items?.length) setYoutubeSearchError("اس موضوع پر ابھی ویڈیوز نہیں ملیں۔");
+    } catch (error) {
+      setYoutubeSearchError(error instanceof Error ? error.message : "YouTube search failed.");
+    } finally {
+      setYoutubeSearchLoading(false);
+    }
+  }
+
   function playVideo() {
     try {
       const parsed = new URL(youtubeUrl.trim());
@@ -1795,6 +1813,11 @@ function App() {
                 <input value={youtubeSearchInput} onChange={e => setYoutubeSearchInput(e.target.value)} placeholder="Search YouTube videos..." aria-label="Search YouTube videos" />
                 <button className="primary" type="submit" disabled={youtubeSearchLoading}>{youtubeSearchLoading ? "Searching..." : "Search"}</button>
               </form>
+              <div className="categories" aria-label="YouTube categories" style={{ marginBottom: 16 }}>
+                {["Trending", "Music", "Gaming", "News", "Live", "Sports", "Education", "Technology", "Comedy"].map(topic => (
+                  <button key={topic} type="button" className="chip" onClick={() => void searchYouTubeTopic(topic)} disabled={youtubeSearchLoading}>{topic}</button>
+                ))}
+              </div>
               {youtubeSearchError && <div className="notice" role="status">{youtubeSearchError}</div>}
               {youtubeSearchResults.length > 0 && <div className="grid" style={{ marginBottom: 22 }}>
                 {youtubeSearchResults.map(item => <article className="card" key={item.videoId}>
