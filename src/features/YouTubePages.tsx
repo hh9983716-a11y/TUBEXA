@@ -3,11 +3,11 @@ import { supabase } from "../lib/supabase";
 
 type Video = {
   id: string; title: string; category: string; owner_id: string;
-  storage_path: string; content_type: string | null; file_size: number | null; created_at: string;
+  storage_path: string; content_type: string | null; file_size: number | null; created_at: string; is_short: boolean;
 };
 
 type Props = {
-  page: "shorts" | "subscriptions" | "explore" | "library";
+  page: "shorts" | "subscriptions" | "explore" | "library" | "history" | "notifications";
   user: any;
   videos: Video[];
   videoUrls: Record<string, string>;
@@ -26,6 +26,10 @@ export default function YouTubePages({ page, user, videos, videoUrls, savedVideo
   const [likedIds, setLikedIds] = useState<string[]>([]);
   const [savedIds, setSavedIds] = useState<string[]>([]);
   const [actionMessage, setActionMessage] = useState("");
+  const [historyRows, setHistoryRows] = useState<Array<{id: string; video_id: string; created_at: string}>>([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [notificationRows, setNotificationRows] = useState<Array<{id: string; video_id: string | null; actor_id: string | null; message: string; is_read: boolean; created_at: string}>>([]);
+  const [notificationsLoading, setNotificationsLoading] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -94,8 +98,56 @@ export default function YouTubePages({ page, user, videos, videoUrls, savedVideo
     return () => { active = false; };
   }, [page, user]);
 
-  const heading = page === "shorts" ? "Shorts" : page === "subscriptions" ? "Subscriptions" : page === "explore" ? "Explore" : "Library";
-  const list = page === "subscriptions" ? subscribedVideos : page === "library" ? videos.filter(video => savedIds.includes(video.id)) : videos;
+  useEffect(() => {
+    let active = true;
+    async function loadHistory() {
+      if (page !== "history") return;
+      if (!user) { setHistoryRows([]); return; }
+      setHistoryLoading(true);
+      const { data, error } = await supabase.from("watch_history")
+        .select("id,video_id,created_at")
+        .eq("viewer_id", user.id)
+        .order("created_at", { ascending: false })
+        .limit(100);
+      if (!active) return;
+      if (error) setActionMessage("Watch history could not be loaded: " + error.message);
+      else setHistoryRows((data ?? []) as Array<{id: string; video_id: string; created_at: string}>);
+      setHistoryLoading(false);
+    }
+    void loadHistory();
+    return () => { active = false; };
+  }, [page, user]);
+
+  useEffect(() => {
+    let active = true;
+    async function loadNotifications() {
+      if (page !== "notifications") return;
+      if (!user) { setNotificationRows([]); return; }
+      setNotificationsLoading(true);
+      const { data, error } = await supabase.from("notifications")
+        .select("id,video_id,actor_id,message,is_read,created_at")
+        .eq("recipient_id", user.id)
+        .order("created_at", { ascending: false })
+        .limit(100);
+      if (!active) return;
+      if (error) setActionMessage("Notifications could not be loaded: " + error.message);
+      else setNotificationRows((data ?? []) as Array<{id: string; video_id: string | null; actor_id: string | null; message: string; is_read: boolean; created_at: string}>);
+      setNotificationsLoading(false);
+    }
+    void loadNotifications();
+    return () => { active = false; };
+  }, [page, user]);
+
+  async function markNotificationRead(id: string) {
+    if (!user) return;
+    const { error } = await supabase.from("notifications").update({ is_read: true })
+      .eq("id", id).eq("recipient_id", user.id);
+    if (error) { setActionMessage("Could not update notification: " + error.message); return; }
+    setNotificationRows(current => current.map(item => item.id === id ? { ...item, is_read: true } : item));
+  }
+
+  const heading = page === "shorts" ? "Shorts" : page === "subscriptions" ? "Subscriptions" : page === "explore" ? "Explore" : page === "history" ? "History" : page === "notifications" ? "Notifications" : "Library";
+  const list = page === "subscriptions" ? subscribedVideos : page === "library" ? videos.filter(video => savedIds.includes(video.id)) : page === "shorts" ? videos.filter(video => video.is_short) : page === "history" ? historyRows.map(row => videos.find(video => video.id === row.video_id)).filter((video): video is Video => !!video) : videos;
   const urls = page === "subscriptions" ? subscribedUrls : videoUrls;
 
   return (
@@ -106,9 +158,9 @@ export default function YouTubePages({ page, user, videos, videoUrls, savedVideo
       {page === "shorts" ? (
         <>
           <p className="sub">مختصر ویڈیوز دیکھیں۔ ہر ویڈیو کو عمودی اسکرول کے ساتھ دیکھ سکتے ہیں۔</p>
-          {videos.length === 0 ? <div className="notice">ابھی کوئی ویڈیو موجود نہیں۔ پہلے ویڈیو اپلوڈ کریں۔</div> : (
+          {list.length === 0 ? <div className="notice">ابھی کوئی Short موجود نہیں۔ ویڈیو اپلوڈ کرتے وقت “Upload as a Short” منتخب کریں۔</div> : (
             <div className="shorts-feed">
-              {videos.map(video => <article className="short-card" key={video.id}>
+              {list.map(video => <article className="short-card" key={video.id}>
                 {urls[video.id] ? <video src={urls[video.id]} controls playsInline preload="metadata" /> : <div className="short-placeholder">Video preview unavailable</div>}
                 <div className="short-caption"><strong>{video.title}</strong><span>{video.category}</span><div className="short-actions"><button className="profile-link" onClick={() => setWatchingVideo(video)}>Open video</button><button className="profile-link" onClick={() => void toggleLike(video)}>{likedIds.includes(video.id) ? "♥ Liked" : "♡ Like"}</button><button className="profile-link" onClick={() => void toggleSave(video)}>{savedIds.includes(video.id) || savedVideoIds.includes(video.id) ? "✓ Saved" : "＋ Save"}</button><button className="profile-link" onClick={() => onChannel(video.owner_id)}>Creator channel</button></div></div>
               </article>)}
@@ -132,6 +184,36 @@ export default function YouTubePages({ page, user, videos, videoUrls, savedVideo
             <div className="card-info"><h3>{video.title}</h3><div className="muted">{video.category}</div><div className="short-actions"><button className="primary" onClick={() => setWatchingVideo(video)}>Watch</button><button className="profile-link" onClick={() => void toggleLike(video)}>{likedIds.includes(video.id) ? "♥ Liked" : "♡ Like"}</button><button className="profile-link" onClick={() => void toggleSave(video)}>{savedIds.includes(video.id) || savedVideoIds.includes(video.id) ? "✓ Saved" : "＋ Save"}</button><button className="profile-link" onClick={() => onChannel(video.owner_id)}>View channel</button></div></div>
           </article>)}</div>
         </>
+      ) : page === "history" ? (
+        !user ? <div className="notice">اپنی Watch History دیکھنے کے لیے لاگ اِن کریں۔ <button className="profile-link" onClick={onLogin}>Login</button></div>
+        : historyLoading ? <p className="muted">Loading watch history…</p>
+        : list.length === 0 ? <div className="notice">آپ کی Watch History ابھی خالی ہے۔ TUBEXA پر ویڈیوز دیکھنے کے بعد وہ یہاں نظر آئیں گی۔</div>
+        : <div className="grid">{historyRows.map(row => {
+          const video = videos.find(item => item.id === row.video_id);
+          if (!video) return null;
+          return <article className="card" key={row.id}>
+            {(videoUrls[video.id]) ? <video className="video-preview" src={videoUrls[video.id]} controls playsInline preload="metadata" /> : <div className="thumb">▶</div>}
+            <div className="card-info"><h3>{video.title}</h3><div className="muted">Watched {new Date(row.created_at).toLocaleString()}</div><div className="short-actions"><button className="primary" onClick={() => setWatchingVideo(video)}>Watch again</button><button className="profile-link" onClick={() => onChannel(video.owner_id)}>Open channel</button></div></div>
+          </article>;
+        })}</div>
+      ) : page === "notifications" ? (
+        !user ? <div className="notice">اپنی Notifications دیکھنے کے لیے لاگ اِن کریں۔ <button className="profile-link" onClick={onLogin}>Login</button></div>
+        : notificationsLoading ? <p className="muted">Loading notifications…</p>
+        : notificationRows.length === 0 ? <div className="notice">ابھی کوئی نئی notification نہیں ہے۔ جب آپ کے subscribed channels نئی ویڈیوز اپلوڈ کریں گے تو وہ یہاں نظر آئیں گی۔</div>
+        : <div style={{ display: "grid", gap: 10 }}>{notificationRows.map(item => {
+          const video = item.video_id ? videos.find(entry => entry.id === item.video_id) : undefined;
+          return <article className="card" key={item.id} style={{ padding: 14, borderColor: item.is_read ? "#292832" : "#704052", background: item.is_read ? "#15151b" : "#21151d" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "flex-start", flexWrap: "wrap" }}>
+              <div><strong>{item.message}</strong><div className="muted" style={{ marginTop: 7 }}>{new Date(item.created_at).toLocaleString()}</div></div>
+              {!item.is_read && <span className="muted">New</span>}
+            </div>
+            <div className="short-actions">
+              {video && <button className="primary" onClick={() => { setWatchingVideo(video); void markNotificationRead(item.id); }}>Watch video</button>}
+              {item.actor_id && <button className="profile-link" onClick={() => { onChannel(item.actor_id!); void markNotificationRead(item.id); }}>Open channel</button>}
+              {!item.is_read && <button className="profile-link" onClick={() => void markNotificationRead(item.id)}>Mark as read</button>}
+            </div>
+          </article>;
+        })}</div>
       ) : (
         !user ? <div className="notice">Watch Later اور محفوظ ویڈیوز دیکھنے کے لیے لاگ اِن کریں۔ <button className="profile-link" onClick={onLogin}>Login</button></div>
         : list.length === 0 ? <div className="notice">آپ کی Library ابھی خالی ہے۔ ویڈیو پر Save دبانے سے وہ یہاں نظر آئے گی۔</div>

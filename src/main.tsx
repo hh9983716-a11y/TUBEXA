@@ -12,6 +12,7 @@ type Video = {
   content_type: string | null;
   file_size: number | null;
   created_at: string;
+  is_short: boolean;
 };
 
 type Profile = {
@@ -66,6 +67,7 @@ function App() {
   const [category, setCategory] = useState("All");
   const [sortBy, setSortBy] = useState("newest");
   const [uploadCategory, setUploadCategory] = useState("Entertainment");
+  const [isShortUpload, setIsShortUpload] = useState(false);
   const [youtubeUrl, setYoutubeUrl] = useState("");
   const [videoId, setVideoId] = useState("");
   const [activeYouTubeVideo, setActiveYouTubeVideo] = useState<{ videoId: string; title: string; channelTitle: string; thumbnail: string; publishedAt: string } | null>(null);
@@ -182,7 +184,7 @@ function App() {
     setLoadingVideos(true);
     const { data, error } = await supabase
       .from("videos")
-      .select("id,title,category,owner_id,storage_path,content_type,file_size,created_at")
+      .select("id,title,category,owner_id,storage_path,content_type,file_size,created_at,is_short")
       .order("created_at", { ascending: false });
 
     if (error) {
@@ -260,7 +262,7 @@ function App() {
     setViewedProfile(data as Profile);
     const { data: videos, error: videosError } = await supabase
       .from("videos")
-      .select("id,title,category,owner_id,storage_path,content_type,file_size,created_at")
+      .select("id,title,category,owner_id,storage_path,content_type,file_size,created_at,is_short")
       .eq("owner_id", profileId)
       .order("created_at", { ascending: false });
 
@@ -405,6 +407,11 @@ function App() {
       console.error("Could not record video view:", error.message);
       return;
     }
+    const { error: historyError } = await supabase.from("watch_history").insert({
+      video_id: videoId,
+      viewer_id: user.id,
+    });
+    if (historyError) console.error("Could not record watch history:", historyError.message);
     const { data, error: countError } = await supabase.rpc("tubexa_video_view_count", { p_video_id: videoId });
     if (!countError) {
       setVideoViewCounts(current => ({ ...current, [videoId]: Number(data ?? 0) }));
@@ -509,7 +516,7 @@ function App() {
         if (videoIds.length) {
           const { data: videos, error: videosError } = await supabase
             .from("videos")
-            .select("id,title,category,owner_id,storage_path,content_type,file_size,created_at")
+            .select("id,title,category,owner_id,storage_path,content_type,file_size,created_at,is_short")
             .in("id", videoIds);
           if (!active) return;
           if (videosError) {
@@ -1188,6 +1195,7 @@ function App() {
         storage_path: path,
         content_type: file.type,
         file_size: file.size,
+        is_short: isShortUpload,
       });
       if (insertError) throw insertError;
 
@@ -1441,9 +1449,15 @@ function App() {
     .search:focus{border-color:#ff3155;box-shadow:0 0 0 2px #ff315533}
     .search-button{width:45px;height:45px;flex-shrink:0;border:0;border-radius:50%;background:#ff3155;color:white;font-size:21px}
     .clear-button{height:42px;width:42px;flex-shrink:0;border:1px solid #39343d;background:#17151b;color:#ddd;border-radius:50%;font-size:19px}
-    .nav{display:flex;gap:8px;flex-wrap:wrap}
-    .nav button,.chip{border:1px solid #39343d;background:#17151b;color:#ddd;padding:10px 14px;border-radius:24px}
-    .nav button.active,.chip.active,.primary{background:#ff3155;border-color:#ff3155;color:white}
+    .nav{position:fixed;left:0;top:72px;bottom:0;width:220px;overflow-y:auto;display:flex;flex-direction:column;align-items:stretch;gap:5px;flex-wrap:nowrap;padding:16px 12px;background:#0b0b0dee;border-right:1px solid #29252b;z-index:4}
+    .nav button{width:100%;min-height:44px;text-align:left;border:0;background:transparent;color:#ddd;padding:11px 15px;border-radius:10px;font-size:14px}
+    .nav button:hover{background:#242127}
+    .nav button.active{background:#30232a;color:#ff8297}
+    .chip{border:1px solid #39343d;background:#17151b;color:#ddd;padding:10px 14px;border-radius:24px}
+    .chip.active,.primary{background:#ff3155;border-color:#ff3155;color:white}
+    .hero,.section{margin-left:220px;max-width:none;padding-left:4%;padding-right:4%}
+    .hero{padding-top:38px;padding-bottom:24px}
+    .section{padding-top:10px;padding-bottom:36px}
     .hero{padding:60px 6% 40px;max-width:1300px;margin:auto}
     .tag{color:#ff5874;font-weight:bold;letter-spacing:3px;font-size:12px}
     h1{font-size:clamp(38px,7vw,68px);line-height:1.05;margin:17px 0}
@@ -1511,7 +1525,9 @@ function App() {
     .comment-body p{margin:5px 0;white-space:pre-wrap;overflow-wrap:anywhere;color:#eee;font-size:14px}
     .comment-delete{background:transparent;border:0;color:#ff91a4;font-size:12px;padding:5px}
     footer{text-align:center;padding:28px;color:#777;border-top:1px solid #29252b}
-    @media(max-width:700px){.search-form{width:100%;order:3}.two{grid-template-columns:1fr}.urlrow{flex-direction:column}.urlrow button{width:100%}.hero{padding-top:40px}.topbar{justify-content:flex-start}.profile-cover{height:150px}}
+    @media(max-width:700px){.nav{position:static;width:100%;height:auto;max-height:none;overflow-x:auto;overflow-y:hidden;flex-direction:row;align-items:center;padding:8px 0;border:0;border-top:1px solid #29252b;background:transparent}.nav button{width:auto;flex:0 0 auto;white-space:nowrap;min-height:40px;padding:9px 12px}.hero,.section{margin-left:0;padding-left:5%;padding-right:5%}.search-form{width:100%;order:3}.two{grid-template-columns:1fr}.urlrow{flex-direction:column}.urlrow button{width:100%}.hero{padding-top:28px}.topbar{justify-content:flex-start}.profile-cover{height:150px}}
+    @media(min-width:701px){.hero,.section{margin-left:220px!important;max-width:none!important;padding-left:4%!important;padding-right:4%!important}.hero{padding-top:38px!important;padding-bottom:24px!important}.section{padding-top:18px!important;padding-bottom:42px!important}.topbar{padding-left:245px}}
+    @media(max-width:700px){.hero,.section{margin-left:0!important;max-width:none!important;padding-left:5%!important;padding-right:5%!important}.topbar{padding:10px 4%}.nav{order:4;flex-basis:100%}}
   `;
 
   const displayName = (p: Profile | null) => p?.display_name || p?.username || "TUBEXA User";
@@ -1604,6 +1620,8 @@ function App() {
           <button className={page === "subscriptions" ? "active" : ""} onClick={() => setPage("subscriptions")}>Subscriptions</button>
           <button className={page === "explore" ? "active" : ""} onClick={() => setPage("explore")}>Explore</button>
           <button className={page === "library" ? "active" : ""} onClick={() => setPage("library")}>Library</button>
+          <button className={page === "history" ? "active" : ""} onClick={() => setPage("history")}>History</button>
+          <button className={page === "notifications" ? "active" : ""} onClick={() => setPage("notifications")}>Notifications</button>
           <button onClick={() => { setPage("upload"); setStatus(""); }}>Upload Video</button>
           {user && <button className={page === "profile" ? "active" : ""} onClick={() => { loadOwnProfile(); setPage("profile"); }}>My Profile</button>}
           {user ? <button onClick={handleLogout}>Logout</button> : <button className={page === "auth" ? "active" : ""} onClick={() => setPage("auth")}>Login / Sign Up</button>}
@@ -1675,8 +1693,8 @@ function App() {
             </div>
           </section>
         </main>
-      ) : ["shorts", "subscriptions", "explore", "library"].includes(page) ? (
-        <YouTubePages page={page as "shorts" | "subscriptions" | "explore" | "library"} user={user} videos={myVideos} videoUrls={videoUrls} savedVideoIds={savedVideoIds} onLogin={() => setPage("auth")} onWatch={() => {}} onChannel={openProfile} />
+      ) : ["shorts", "subscriptions", "explore", "library", "history", "notifications"].includes(page) ? (
+        <YouTubePages page={page as "shorts" | "subscriptions" | "explore" | "library" | "history" | "notifications"} user={user} videos={myVideos} videoUrls={videoUrls} savedVideoIds={savedVideoIds} onLogin={() => setPage("auth")} onWatch={() => {}} onChannel={openProfile} />
       ) : page === "profile" ? (
         <main>
           <section className="hero"><div className="tag">YOUR TUBEXA ACCOUNT</div><h1>My <span>Profile</span></h1><p className="sub">اپنا نام، Username، تصویر، کور فوٹو اور تعارف تبدیل کریں۔</p></section>
@@ -1982,7 +2000,7 @@ function App() {
           <section className="hero"><div className="tag">TUBEXA VIDEO STUDIO</div><h1>Upload<br /><span>Your Video</span></h1><p className="sub">Upload your video securely to your TUBEXA account.</p></section>
           <section className="section"><div className="panel"><h2 className="section-title">Upload Your Video</h2>
             {!user && <div className="notice">Please log in before uploading videos.</div>}
-            <div className="upload"><div style={{ fontSize: 42 }}>📁</div><h3>Select Your Video</h3><p className="muted">MP4, WebM or MOV · Maximum 50 MB</p><div className="field"><label htmlFor="video-category">Video Category</label><select id="video-category" value={uploadCategory} onChange={event => setUploadCategory(event.target.value)} disabled={!user || uploading}>{["Gaming", "Music", "Sports", "Kids", "Education", "Entertainment"].map(item => <option key={item} value={item}>{item}</option>)}</select></div><input id="video-upload" type="file" accept="video/mp4,video/webm,video/quicktime" onChange={selectFile} disabled={!user || uploading} />{videoFile && <p style={{ color: "#72e0ad", overflowWrap: "anywhere" }}>Selected: {videoFile.name} ({(videoFile.size / (1024 * 1024)).toFixed(1)} MB)</p>}</div>
+            <div className="upload"><div style={{ fontSize: 42 }}>📁</div><h3>Select Your Video</h3><p className="muted">MP4, WebM or MOV · Maximum 50 MB</p><div className="field"><label htmlFor="video-category">Video Category</label><select id="video-category" value={uploadCategory} onChange={event => setUploadCategory(event.target.value)} disabled={!user || uploading}>{["Gaming", "Music", "Sports", "Kids", "Education", "Entertainment"].map(item => <option key={item} value={item}>{item}</option>)}</select></div><label style={{ display: "flex", alignItems: "center", gap: 10, margin: "14px 0", color: "#ddd" }}><input type="checkbox" checked={isShortUpload} onChange={event => setIsShortUpload(event.target.checked)} disabled={!user || uploading} /> Upload as a Short (vertical video)</label><input id="video-upload" type="file" accept="video/mp4,video/webm,video/quicktime" onChange={selectFile} disabled={!user || uploading} />{videoFile && <p style={{ color: "#72e0ad", overflowWrap: "anywhere" }}>Selected: {videoFile.name} ({(videoFile.size / (1024 * 1024)).toFixed(1)} MB)</p>}</div>
             <button className="primary" style={{ width: "100%", marginTop: 20 }} onClick={uploadVideo} disabled={!user || !videoFile || uploading}>{uploading ? "Uploading..." : "Upload Video"}</button>{status && <div className="message">{status}</div>}
           </div></section>
         </main>
